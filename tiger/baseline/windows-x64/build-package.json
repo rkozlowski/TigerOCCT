@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "product": "TigerOCCT",
+  "version": "8.0.2-tiger.1+g83f9abe9477a.dirty",
+  "upstream": {
+    "version": "8.0.2",
+    "tag": "V8_0_2",
+    "commit": "83f9abe9477af36e4ca218e1468068aed052779f"
+  },
+  "source": {
+    "commit": "83f9abe9477af36e4ca218e1468068aed052779f",
+    "branch": "dev",
+    "dirty": true
+  },
+  "profile": "package",
+  "platform": "windows-x64",
+  "builtAtUtc": "2026-12-02T21:15:49.2926189Z",
+  "host": {
+    "os": "Microsoft Windows 10.0.26200",
+    "processor": "AMD Ryzen 7 5700X 8-Core Processor",
+    "logicalProcessors": 16
+  },
+  "toolchain": {
+    "cmake": "4.3.1-msvc1",
+    "generator": "Visual Studio 18 2026",
+    "toolset": "v145",
+    "windowsSdk": null,
+    "compilerId": "MSVC",
+    "compilerVersion": "19.51.36260.0",
+    "compiler": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+    "cxxFlagsRelease": "/MD /O2 /Ob2 /DNDEBUG"
+  },
+  "options": {
+    "BUILD_LIBRARY_TYPE": "Shared",
+    "BUILD_CPP_STANDARD": "C++20",
+    "BUILD_RELEASE_DISABLE_EXCEPTIONS": "OFF",
+    "BUILD_USE_PCH": "OFF",
+    "BUILD_USE_VCPKG": "OFF",
+    "BUILD_DOC_Overview": "OFF",
+    "USE_FREETYPE": "OFF",
+    "USE_TBB": "OFF",
+    "USE_FREEIMAGE": "OFF",
+    "USE_FFMPEG": "OFF",
+    "USE_RAPIDJSON": "OFF",
+    "USE_DRACO": "OFF",
+    "USE_EIGEN": "OFF",
+    "USE_TK": "OFF",
+    "USE_OPENVR": "OFF",
+    "USE_VTK": "OFF",
+    "INSTALL_DIR_LAYOUT": "Unix",
+    "INSTALL_DIR": "C:/Projects/TigerOCCT/work/install/package-windows-x64",
+    "CMAKE_EXPORT_NO_PACKAGE_REGISTRY": "ON",
+    "BUILD_MODULE_FoundationClasses": "OFF",
+    "BUILD_MODULE_ModelingData": "OFF",
+    "BUILD_MODULE_ModelingAlgorithms": "OFF",
+    "BUILD_MODULE_Visualization": "OFF",
+    "BUILD_MODULE_ApplicationFramework": "OFF",
+    "BUILD_MODULE_DataExchange": "OFF",
+    "BUILD_MODULE_Draw": "OFF",
+    "BUILD_ADDITIONAL_TOOLKITS": "TKFillet TKPrim TKOffset TKMesh TKV3d TKOpenGl",
+    "BUILD_GTEST": "OFF"
+  },
+  "parallelJobs": 4,
+  "dependencies": [],
+  "compilerWarnings": 0,
+  "steps": {
+    "configure": {
+      "exitCode": 0,
+      "elapsedSeconds": 32.3,
+      "log": "C:\\Projects\\TigerOCCT\\work\\build\\package-windows-x64\\tigerocct-logs\\configure.log",
+      "cpuSeconds": 12.047,
+      "averageMachineShare": 0.0238,
+      "peakMachineShare": 0.0625,
+      "peakJobMemoryBytes": 295006208
+    },
+    "build": {
+      "exitCode": 0,
+      "elapsedSeconds": 1019.8,
+      "log": "C:\\Projects\\TigerOCCT\\work\\build\\package-windows-x64\\tigerocct-logs\\build.log",
+      "cpuSeconds": 6385.453,
+      "averageMachineShare": 0.3914,
+      "peakMachineShare": 0.5013,
+      "peakJobMemoryBytes": 7285440512
+    },
+    "install": {
+      "exitCode": 0,
+      "elapsedSeconds": 117.0,
+      "log": "C:\\Projects\\TigerOCCT\\work\\build\\package-windows-x64\\tigerocct-logs\\install.log",
+      "cpuSeconds": 12.188,
+      "averageMachineShare": 0.0065,
+      "peakMachineShare": 0.016,
+      "peakJobMemoryBytes": 11341824
+    }
+  },
+  "install": "C:\\Projects\\TigerOCCT\\work\\install\\package-windows-x64",
+  "result": "PASS",
+  "failure": null
+}

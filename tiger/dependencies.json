@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "description": "Pinned third-party material that TigerOCCT's build and verification fetch. None of it is linked into or shipped with a TigerOCCT package; tiger/docs/licensing.md records each evaluation.",
+  "dependencies": [
+    {
+      "id": "googletest",
+      "version": "1.16.0",
+      "purpose": "Google Test for OCCT's GTest suite (BUILD_GTEST); compiled into the verification build only",
+      "url": "https://github.com/google/googletest/archive/refs/tags/v1.16.0.zip",
+      "file": "googletest-1.16.0.zip",
+      "sha256": "a9607c9215866bd425a725610c5e0f739eeb50887a57903df48891446ce6fb3c",
+      "license": "BSD-3-Clause",
+      "platforms": ["windows", "linux"],
+      "extract": "googletest-1.16.0"
+    },
+    {
+      "id": "occt-3rdparty-vc14-64",
+      "version": "V8_0_2",
+      "purpose": "Tcl/Tk 8.6.15 for MSVC x64, the Draw harness's interpreter, from Open Cascade's prebuilt third-party bundle published with OCCT 8.0.2; only tcltk-8.6.15-x64 is extracted",
+      "url": "https://github.com/Open-Cascade-SAS/OCCT/releases/download/V8_0_2/3rdparty-vc14-64.zip",
+      "file": "3rdparty-vc14-64-V8_0_2.zip",
+      "sha256": "41e25470eabc3a9768de5c4b9285ddabe7cd89044d933df98575f8f890897e3a",
+      "license": "TCL (Tcl/Tk 8.6.15 license.terms)",
+      "platforms": ["windows"],
+      "extract": "tcltk-8.6.15-x64"
+    },
+    {
+      "id": "occt-dataset",
+      "version": "7.9.0",
+      "purpose": "Shape files the Draw regression scripts load (CSF_TestDataPath), the dataset upstream's own CI uses",
+      "url": "https://github.com/Open-Cascade-SAS/OCCT/releases/download/V7_9_0_beta1/opencascade-dataset-7.9.0.tar.xz",
+      "file": "opencascade-dataset-7.9.0.tar.xz",
+      "sha256": "a92ed91c3271c299287c1c404bb9454d463251094bfc848acc44aee60e6a026c",
+      "license": "not stated in the archive",
+      "platforms": ["windows", "linux"],
+      "extract": "opencascade-dataset-7.9.0"
+    }
+  ]
+}

@@ -85,3 +85,6 @@ adm/upgrade.dat eol=lf
 *.rgb       binary
 *.mft       binary
 *.stl       binary
+
+# TigerOCCT: its own root files (tiger/.gitattributes covers tiger/)
+/LicensingPolicy.toml eol=lf

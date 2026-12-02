@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "name": "smoke-windows-x64-dirty",
+  "tier": "smoke",
+  "platform": "windows-x64",
+  "startedAtUtc": "2026-12-02T22:12:58.8462259Z",
+  "install": "C:\\Projects\\TigerOCCT\\work\\install\\verification-windows-x64",
+  "build": {
+    "version": "8.0.2-tiger.1+g83f9abe9477a.dirty",
+    "source": {
+      "commit": "83f9abe9477af36e4ca218e1468068aed052779f",
+      "branch": "dev",
+      "dirty": true
+    },
+    "upstream": {
+      "version": "8.0.2",
+      "tag": "V8_0_2",
+      "commit": "83f9abe9477af36e4ca218e1468068aed052779f"
+    },
+    "toolchain": {
+      "cmake": "4.3.1-msvc1",
+      "generator": "Visual Studio 18 2026",
+      "toolset": "v145",
+      "windowsSdk": null,
+      "compilerId": "MSVC",
+      "compilerVersion": "19.51.36260.0",
+      "compiler": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+      "cxxFlagsRelease": "/MD /O2 /Ob2 /DNDEBUG"
+    }
+  },
+  "dataset": "opencascade-dataset-7.9.0",
+  "parallel": 8,
+  "host": {
+    "os": "Microsoft Windows 10.0.26200",
+    "logicalProcessors": 16
+  },
+  "gtest": null,
+  "draw": {
+    "exitCode": 0,
+    "selections": "blend,fillet2d,chamfer,evolved,helix,draft",
+    "cases": 959,
+    "statuses": {
+      "OK": 846,
+      "BAD": 48,
+      "SKIPPED": 65
+    },
+    "failed": [],
+    "elapsedSeconds": 50.416,
+    "cpuSeconds": 268.047,
+    "averageMachineShare": 0.3323,
+    "peakMachineShare": 0.4159,
+    "log": "C:\\Projects\\TigerOCCT\\work\\results\\smoke-windows-x64-dirty\\draw.log"
+  },
+  "failedAll": [],
+  "problems": [],
+  "finishedAtUtc": "2026-12-02T22:13:50.0440077Z",
+  "result": "PASS"
+}

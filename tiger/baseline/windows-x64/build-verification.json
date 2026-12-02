@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "product": "TigerOCCT",
+  "version": "8.0.2-tiger.1+g83f9abe9477a.dirty",
+  "upstream": {
+    "version": "8.0.2",
+    "tag": "V8_0_2",
+    "commit": "83f9abe9477af36e4ca218e1468068aed052779f"
+  },
+  "source": {
+    "commit": "83f9abe9477af36e4ca218e1468068aed052779f",
+    "branch": "dev",
+    "dirty": true
+  },
+  "profile": "verification",
+  "platform": "windows-x64",
+  "builtAtUtc": "2026-12-02T21:48:15.0457364Z",
+  "host": {
+    "os": "Microsoft Windows 10.0.26200",
+    "processor": "AMD Ryzen 7 5700X 8-Core Processor",
+    "logicalProcessors": 16
+  },
+  "toolchain": {
+    "cmake": "4.3.1-msvc1",
+    "generator": "Visual Studio 18 2026",
+    "toolset": "v145",
+    "windowsSdk": null,
+    "compilerId": "MSVC",
+    "compilerVersion": "19.51.36260.0",
+    "compiler": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+    "cxxFlagsRelease": "/MD /O2 /Ob2 /DNDEBUG"
+  },
+  "options": {
+    "BUILD_LIBRARY_TYPE": "Shared",
+    "BUILD_CPP_STANDARD": "C++20",
+    "BUILD_RELEASE_DISABLE_EXCEPTIONS": "OFF",
+    "BUILD_USE_PCH": "OFF",
+    "BUILD_USE_VCPKG": "OFF",
+    "BUILD_DOC_Overview": "OFF",
+    "USE_FREETYPE": "OFF",
+    "USE_TBB": "OFF",
+    "USE_FREEIMAGE": "OFF",
+    "USE_FFMPEG": "OFF",
+    "USE_RAPIDJSON": "OFF",
+    "USE_DRACO": "OFF",
+    "USE_EIGEN": "OFF",
+    "USE_TK": "OFF",
+    "USE_OPENVR": "OFF",
+    "USE_VTK": "OFF",
+    "INSTALL_DIR_LAYOUT": "Unix",
+    "INSTALL_DIR": "C:/Projects/TigerOCCT/work/install/verification-windows-x64",
+    "CMAKE_EXPORT_NO_PACKAGE_REGISTRY": "ON",
+    "BUILD_MODULE_FoundationClasses": "ON",
+    "BUILD_MODULE_ModelingData": "ON",
+    "BUILD_MODULE_ModelingAlgorithms": "ON",
+    "BUILD_MODULE_Visualization": "ON",
+    "BUILD_MODULE_ApplicationFramework": "ON",
+    "BUILD_MODULE_DataExchange": "ON",
+    "BUILD_MODULE_Draw": "ON",
+    "BUILD_ADDITIONAL_TOOLKITS": "",
+    "BUILD_GTEST": "ON",
+    "INSTALL_GTEST": "ON",
+    "FETCHCONTENT_SOURCE_DIR_GOOGLETEST": "C:/Projects/TigerOCCT/work/deps/googletest-1.16.0",
+    "FETCHCONTENT_FULLY_DISCONNECTED": "ON",
+    "3RDPARTY_DIR": "C:/Projects/TigerOCCT/work/deps",
+    "3RDPARTY_TCL_DIR": "C:/Projects/TigerOCCT/work/deps/tcltk-8.6.15-x64"
+  },
+  "parallelJobs": 4,
+  "dependencies": [
+    {
+      "id": "googletest",
+      "version": "1.16.0",
+      "sha256": "a9607c9215866bd425a725610c5e0f739eeb50887a57903df48891446ce6fb3c",
+      "license": "BSD-3-Clause",
+      "purpose": "Google Test for OCCT's GTest suite (BUILD_GTEST); compiled into the verification build only"
+    },
+    {
+      "id": "occt-3rdparty-vc14-64",
+      "version": "V8_0_2",
+      "sha256": "41e25470eabc3a9768de5c4b9285ddabe7cd89044d933df98575f8f890897e3a",
+      "license": "TCL (Tcl/Tk 8.6.15 license.terms)",
+      "purpose": "Tcl/Tk 8.6.15 for MSVC x64, the Draw harness's interpreter, from Open Cascade's prebuilt third-party bundle published with OCCT 8.0.2; only tcltk-8.6.15-x64 is extracted"
+    }
+  ],
+  "compilerWarnings": 4,
+  "steps": {
+    "configure": {
+      "exitCode": 0,
+      "elapsedSeconds": 348.4,
+      "log": "C:\\Projects\\TigerOCCT\\work\\build\\verification-windows-x64\\tigerocct-logs\\configure.log",
+      "cpuSeconds": 72.5,
+      "averageMachineShare": 0.013,
+      "peakMachineShare": 0.0627,
+      "peakJobMemoryBytes": 255324160
+    },
+    "build": {
+      "exitCode": 0,
+      "elapsedSeconds": 2277.8,
+      "log": "C:\\Projects\\TigerOCCT\\work\\build\\verification-windows-x64\\tigerocct-logs\\build.log",
+      "cpuSeconds": 15367.469,
+      "averageMachineShare": 0.4217,
+      "peakMachineShare": 0.501,
+      "peakJobMemoryBytes": 8982777856
+    },
+    "install": {
+      "exitCode": 0,
+      "elapsedSeconds": 32.8,
+      "log": "C:\\Projects\\TigerOCCT\\work\\build\\verification-windows-x64\\tigerocct-logs\\install.log",
+      "cpuSeconds": 14.672,
+      "averageMachineShare": 0.028,
+      "peakMachineShare": 0.0607,
+      "peakJobMemoryBytes": 13389824
+    }
+  },
+  "install": "C:\\Projects\\TigerOCCT\\work\\install\\verification-windows-x64",
+  "result": "PASS",
+  "failure": null
+}

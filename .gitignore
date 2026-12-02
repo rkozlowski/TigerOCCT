@@ -141,3 +141,12 @@ cmake_install.cmake
 /.CONTINUE.md
 /.AIDER.md
 /.WINDSURF.md
+
+# ============================================================================
+# TigerOCCT: the fork's own root entries (tiger/docs/repository.md)
+# ============================================================================
+!/AGENTS.md
+!/CLAUDE.md
+!/LicensingPolicy.toml
+!/LESSONS_LEARNED.md
+!/tiger/

@@ -1,0 +1,29 @@
+# TigerOCCT project licensing policy: overrides of TigerAiCore's default policy
+# (TigerAiCore docs/licensing-policy.md). tiger/docs/licensing.md records the
+# evidence for every third-party evaluation and the Architect decisions below.
+
+schema_version = 2
+policy_kind = "project-overrides"
+
+# No project-specific attribution decision has been made: every new attribution
+# obligation stays at the Architect's gate, as in the TigerAiCore default. The
+# notices TigerOCCT inherits from OCCT itself are obligations of the approved
+# rule below, met as tiger/docs/distribution.md describes.
+[attribution]
+decision = "architect-approval-required"
+fulfillment = []
+
+[[changes]]
+operation = "add"
+id = "linked-code-lgpl-2.1-only-with-occt-exception-occt"
+domains = ["linked-code"]
+license_expression = "LGPL-2.1-only WITH OCCT-exception-1.0"
+outcome = "automatically-approved-with-conditions"
+conditions = [
+    "applies-only-to-open-cascade-technology-maintained-in-this-repository",
+    "not-an-approval-of-other-lgpl-material",
+    "preserve-upstream-copyright-license-and-attribution-notices",
+    "distribution-provides-corresponding-source-modification-notice-and-relinking",
+    "fulfill-license-obligations",
+]
+reason = "The Architect specifically approved Open Cascade Technology under LGPL 2.1 with the Open CASCADE exception for TigerOCCT, the maintained OCCT fork (TigerOCCT bootstrap task, 2026-12-02). It does not approve any other LGPL dependency."

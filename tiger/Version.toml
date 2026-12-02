@@ -1,0 +1,14 @@
+# TigerOCCT version source. tiger/docs/distribution.md ("Versioning") owns the rules.
+#
+# The TigerOCCT version is "<upstream>-tiger.<revision>":
+# - upstream: the official OCCT release this line of work is based on, with its tag and commit;
+# - revision: the TigerOCCT revision being prepared on that upstream release. It starts at 1 for
+#   the first TigerOCCT release on an upstream release, increments after each TigerOCCT release,
+#   and returns to 1 when the work moves to a new upstream release.
+# A build that is not the release action's adds "+g<12-hex commit>" (and ".dirty" for a modified
+# working tree), so a development package can never be mistaken for a release.
+
+upstream = "8.0.2"
+upstream_tag = "V8_0_2"
+upstream_commit = "83f9abe9477af36e4ca218e1468068aed052779f"
+revision = 1
