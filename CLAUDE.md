@@ -38,5 +38,5 @@ Claude-specific notes:
   Never start `cmake --build`, `msbuild`, `DRAWEXE` or a test binary directly.
 - Under the CPU limit a clean Windows build takes about 17 minutes for the
   package profile and 40 for verification; the smoke Draw tier about a minute;
-  the Tiger3dForge workload about an hour per repetition. Run long work in the
+  the Tiger3dForge workload about 35 minutes per repetition. Run long work in the
   background and size test tiers to the question being asked.

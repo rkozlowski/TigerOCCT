@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "product": "TigerOCCT",
+  "version": "8.0.2-tiger.1+gbf58b0433736.dirty",
+  "upstream": {
+    "version": "8.0.2",
+    "tag": "V8_0_2",
+    "commit": "83f9abe9477af36e4ca218e1468068aed052779f"
+  },
+  "source": {
+    "commit": "bf58b0433736b6fef90f81ed55bec6e77e9a75cb",
+    "branch": null,
+    "dirty": true
+  },
+  "profile": "verification",
+  "platform": "linux-x64",
+  "builtAtUtc": "2026-12-03T00:42:29.0698343Z",
+  "host": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "processor": "AMD Ryzen 7 5700X 8-Core Processor",
+    "logicalProcessors": 4
+  },
+  "toolchain": {
+    "cmake": "4.2.3",
+    "generator": "Ninja",
+    "toolset": "",
+    "windowsSdk": null,
+    "compilerId": "GNU",
+    "compilerVersion": "15.2.0",
+    "compiler": "/usr/bin/c++",
+    "cxxFlagsRelease": "-O3 -DNDEBUG"
+  },
+  "options": {
+    "BUILD_LIBRARY_TYPE": "Shared",
+    "BUILD_CPP_STANDARD": "C++20",
+    "BUILD_RELEASE_DISABLE_EXCEPTIONS": "OFF",
+    "BUILD_USE_PCH": "OFF",
+    "BUILD_USE_VCPKG": "OFF",
+    "BUILD_DOC_Overview": "OFF",
+    "USE_FREETYPE": "OFF",
+    "USE_TBB": "OFF",
+    "USE_FREEIMAGE": "OFF",
+    "USE_FFMPEG": "OFF",
+    "USE_RAPIDJSON": "OFF",
+    "USE_DRACO": "OFF",
+    "USE_EIGEN": "OFF",
+    "USE_TK": "OFF",
+    "USE_OPENVR": "OFF",
+    "USE_VTK": "OFF",
+    "INSTALL_DIR_LAYOUT": "Unix",
+    "INSTALL_DIR": "/home/developer/tigerocct-lab/w/install/verification-linux-x64",
+    "CMAKE_EXPORT_NO_PACKAGE_REGISTRY": "ON",
+    "BUILD_MODULE_FoundationClasses": "ON",
+    "BUILD_MODULE_ModelingData": "ON",
+    "BUILD_MODULE_ModelingAlgorithms": "ON",
+    "BUILD_MODULE_Visualization": "ON",
+    "BUILD_MODULE_ApplicationFramework": "ON",
+    "BUILD_MODULE_DataExchange": "ON",
+    "BUILD_MODULE_Draw": "ON",
+    "BUILD_ADDITIONAL_TOOLKITS": "",
+    "BUILD_GTEST": "ON",
+    "INSTALL_GTEST": "ON",
+    "CMAKE_BUILD_TYPE": "Release",
+    "USE_XLIB": "ON",
+    "CMAKE_INSTALL_RPATH": "$ORIGIN",
+    "FETCHCONTENT_SOURCE_DIR_GOOGLETEST": "/home/developer/tigerocct-lab/w/deps/googletest-1.16.0",
+    "FETCHCONTENT_FULLY_DISCONNECTED": "ON"
+  },
+  "parallelJobs": 3,
+  "dependencies": [
+    {
+      "id": "googletest",
+      "version": "1.16.0",
+      "sha256": "a9607c9215866bd425a725610c5e0f739eeb50887a57903df48891446ce6fb3c",
+      "license": "BSD-3-Clause",
+      "purpose": "Google Test for OCCT's GTest suite (BUILD_GTEST); compiled into the verification build only"
+    }
+  ],
+  "compilerWarnings": 14,
+  "steps": {
+    "configure": {
+      "exitCode": 0,
+      "elapsedSeconds": 18.7,
+      "log": "/home/developer/tigerocct-lab/w/build/verification-linux-x64/tigerocct-logs/configure.log"
+    },
+    "build": {
+      "exitCode": 0,
+      "elapsedSeconds": 2211.2,
+      "log": "/home/developer/tigerocct-lab/w/build/verification-linux-x64/tigerocct-logs/build.log"
+    },
+    "install": {
+      "exitCode": 0,
+      "elapsedSeconds": 2.5,
+      "log": "/home/developer/tigerocct-lab/w/build/verification-linux-x64/tigerocct-logs/install.log"
+    }
+  },
+  "install": "/home/developer/tigerocct-lab/w/install/verification-linux-x64",
+  "result": "PASS",
+  "failure": null
+}

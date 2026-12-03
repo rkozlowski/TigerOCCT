@@ -24,26 +24,37 @@ candidate for TigerOCCT work.
 builds with OCCT 8.0.1 and fails with 8.0.2. With the same Tiger3dForge
 executable (`tiger-3d` 0.30.0, as its own build staged it with its 8.0.1
 libraries) and only the OCCT libraries replaced by the TigerOCCT 8.0.2 package's,
-`tiger-3d check` reports at line 73 (`fillet(select(handle.junctionEdges(flute)), fluteRound)`):
+`tiger-3d check` reports, at the model's fillet of the flute edges:
 
 ```text
 precision-bit-driver.t3f:73:5: error T3D3110: body operation must produce one valid solid; the kernel's result fails the B-Rep validity check
 ```
 
-and exits 3; with the 8.0.1 libraries it exits 0. The other 73 example models
-give the same outcome with both. This matches Tiger3dForge's own diagnosis (the
-flute rounds fail the validity check at every radius from 1.0 to 2.0 mm). It
-is a known 8.0.2 defect, not acceptable behaviour; no algorithm has been
+and exits 3, on every run; with the 8.0.1 libraries it exits 0. The other 73
+example models give the same outcome with both. This matches Tiger3dForge's
+own diagnosis. It is a known 8.0.2 defect, not acceptable behaviour; no algorithm has been
 changed yet, and no reproduction has been sent upstream (see `AGENTS.md`,
 *Security and legal constraints*).
 
-### `bugs modalg_7 bug26034` on Windows
+### `bugs modalg_7 bug26034` on Windows and Linux
 
 The Draw case reports `OCC26034 is reproduced. bopcheck gives incorrect result
 after ttranslate operation`: after translating the solid, `bopcheck` reports
-`Intersection of pair of shapes has failed`. Upstream's Windows CI does not
-exclude this case. It is the only failure of the full Windows Draw run that is
-not explained by a disabled optional component (below).
+`Intersection of pair of shapes has failed`. It fails on both platforms, and
+upstream's CI does not exclude it. On Windows it is the only failure of the
+full Draw run that is not explained by a disabled optional component.
+
+### Linux-only result differences
+
+Four more Draw cases fail on Linux only, where Windows passes them or reports
+upstream's declared `BAD`:
+
+- `lowalgos intss bug567_1`: 9 intersection curves where 10 are expected
+  (Windows: `BAD`, as declared);
+- `lowalgos intss bug29910_2`: tolerance 5.3e-6 where 1e-7 is expected and
+  upstream's Linux note anticipates 6.0e-7 (Windows: `BAD`, as declared);
+- `bugs fclasses bug7287_3` and `bug7287_5`: `Memory leak detected`, which
+  upstream marks as a possible Linux problem yet still fails (Windows: `OK`).
 
 ### Upstream environment scripts with the Unix layout on Windows
 
@@ -125,14 +136,76 @@ The `smoke` tier (fillet, chamfer, draft, evolved, helix and 2D fillet groups,
 
 ### Tiger3dForge workload
 
-74 example models, `tiger-3d check`, Tiger3dForge 0.30.0's staged application
-with its own OCCT 8.0.1 libraries (reference) and with the TigerOCCT 8.0.2
-package's (TigerOCCT): **73 give the same outcome** (all succeed with both);
-**`precision-bit-driver` fails with 8.0.2 only** (*Known defects*). The
-functional run measured no performance: it shared the machine with a build.
-The timed comparison is the next baseline stage.
+`Measure-Tiger3dForgeWorkload.ps1 -Repeat 3`: Tiger3dForge 0.30.0's 74 example
+models, `tiger-3d check`, each run three times with Tiger3dForge's own OCCT
+8.0.1 libraries (reference) and with the TigerOCCT 8.0.2 package's (TigerOCCT),
+one model at a time under the CPU limit, nothing else heavy running; 104 min.
+
+| | |
+| --- | --- |
+| Same outcome | **73 of 74**, identical on every run; **`precision-bit-driver` fails with 8.0.2 only** (*Known defects*) |
+| Time, TigerOCCT / reference | **0.988**, geometric mean of the per-model median ratios over the 73 models both build |
+| Sum of per-model medians | 1013 s TigerOCCT, 1057 s reference |
+
+Per model, the ratios lie between 0.59 and 1.87, but every model outside 0.82
+to 1.2 runs in under a quarter of a second, where process start-up dominates;
+the models that take a minute or more are 0.95 to 1.0. 8.0.2 is therefore at
+parity with 8.0.1 on this workload, slightly faster on the longest models. The
+per-model record names Tiger3dForge's examples and stays in the work folder
+(`work/workload/<run>/workload.json`).
 
 ## Linux x64
 
-Not yet run: the Linux build, package and test in TigerLinuxLab
-(`Invoke-TigerOcctLinuxLab.ps1`) are the next baseline stage.
+### Conditions
+
+| | |
+| --- | --- |
+| Host | TigerLinuxLab guest `TigerLinuxLab-Ubuntu26-Gui` on the Windows host above: Ubuntu 26.04.1 LTS, 4 virtual processors (its CPU limit), 3.4 GB |
+| Toolchain | GCC 15.2.0, CMake 4.2.3, Ninja 1.13.2, `-O3 -DNDEBUG`; system Tcl 8.6 and X11/OpenGL headers for Draw |
+| Dependencies | Google Test 1.16.0, dataset 7.9.0 (`tiger/dependencies.json`) |
+| Records | `tiger/baseline/linux-x64/build-*.json`, `tests-full.json` |
+
+One `Invoke-TigerOcctLinuxLab.ps1 -Verification -DrawTier full` lease built,
+packaged and tested everything below.
+
+### Builds and package
+
+| Profile | Clean build | Parallel jobs | Compiler warnings |
+| --- | --- | --- | --- |
+| `package` | 12.6 min | 4 | 14 |
+| `verification` | 36.9 min | 3 | 14 |
+
+The 14 warnings are GCC `-Warray-bounds` reports inside libstdc++'s sort and
+heap code, instantiated from `MathRoot_Trig.hxx`, `Poly_MergeNodesTool.cxx`
+and `SelectMgr_BaseIntersector.cxx`; they have not been analysed. The package (`tar.gz`, 27.3 MB, 4780 files, the
+same 19 toolkits, each library stored once with its usual links) passed
+`Test-TigerOcctPackage.ps1`, including the consumer build and run, in a
+second, package-only lease from the same source.
+
+### GTest
+
+`OpenCascadeGTest`: **7719 tests, 0 failed**, 1 disabled by upstream; 29 s.
+
+### Draw
+
+The full test grid under a virtual X display, 4 parallel workers, 43.3 min:
+
+| Cases | OK | BAD | SKIPPED | IMPROVEMENT | FAILED |
+| --- | --- | --- | --- | --- | --- |
+| 21007 | 12214 | 556 | 7831 | 4 | 402 |
+
+- **SKIPPED**: the 7831 cases whose data is not public.
+- **IMPROVEMENT**: `boolean bopfuse_simple ZP6`, `boolean gdml_private B5`,
+  `bugs modalg_1 bug19071`, `bugs modalg_5 bug25199`.
+- **FAILED**, each attributed from its own log:
+
+| Cases | Cause |
+| --- | --- |
+| 178 | The GLES driver is not built (`TKOpenGlesTest`) |
+| 150 | No fonts: FreeType is off |
+| 31 | No image library (`no image library available`, `unsupported pixel format`): FreeImage is off |
+| 23 | The glTF plugin is not built |
+| 12 | The VTK plugin is not built (`libTKIVtkDraw.so`): `vtk ivtk` - on Windows these report `SKIPPED` |
+| 1 | The guest lacks Tcl's `Thread` package: `demo draw bug30430` |
+| 2 | Draw's own time limit, with 4 workers on 4 processors: `bugs moddata_2 bug712_2` (30 s), `lowalgos intss bug565` (60 s); both `OK` on Windows |
+| 5 | **Result differences** - `bugs modalg_7 bug26034` and the four Linux-only cases (*Known defects*) |
