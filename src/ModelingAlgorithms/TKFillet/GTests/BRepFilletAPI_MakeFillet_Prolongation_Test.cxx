@@ -236,3 +236,11 @@ TEST(BRepFilletAPI_MakeFilletTest, Build_ReframingBehindLastSection_RollingBallF
 {
   checkFillet(0.2, true, 0.05);
 }
+
+// The walk along the stripe's prolongation past the corner stalls before its target without
+// reaching a restriction, where the wall's continuation folds; keeping the stalled sections
+// made the stripe fail.
+TEST(BRepFilletAPI_MakeFilletTest, Build_StalledProlongation_RollingBallFillet)
+{
+  checkFillet(0.33, false, 0.1);
+}

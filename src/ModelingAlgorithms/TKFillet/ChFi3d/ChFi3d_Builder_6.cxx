@@ -402,6 +402,32 @@ static bool ChFi3d_ReachedTolerance(const BRepBlend_AppSurface& theApprox, const
   return aReached3d <= theTol3d;
 }
 
+//=================================================================================================
+
+// Whether the blend surface over the part of a line between two of its points can be approximated
+// as CompleteData approximates the line, within the 3d tolerance.
+static bool ChFi3d_IsApproximated(occ::handle<BRepBlend_Line>& theLine,
+                                  const int                    theFirstIndex,
+                                  const int                    theLastIndex,
+                                  Blend_Function&              theFunc,
+                                  const double                 theTol3d,
+                                  const double                 theTolAngle,
+                                  const GeomAbs_Shape          theContinuity)
+{
+  occ::handle<BRepBlend_AppFunc> anAppFunc =
+    new BRepBlend_AppFunc(theLine, theFunc, theTol3d, 1.e-5);
+  BRepBlend_AppSurface anApprox(anAppFunc,
+                                theLine->Point(theFirstIndex).Parameter(),
+                                theLine->Point(theLastIndex).Parameter(),
+                                theTol3d,
+                                1.e-5,
+                                theTolAngle,
+                                theContinuity,
+                                20,
+                                5000);
+  return anApprox.IsDone() && ChFi3d_ReachedTolerance(anApprox, theTol3d);
+}
+
 //=======================================================================
 // function : CompleteData
 // purpose  : Calculates curves and CommonPoints from the data
@@ -2133,7 +2159,30 @@ bool ChFi3d_Builder::ComputeData(occ::handle<ChFiDS_SurfData>&           Data,
       TheWalk.ClassificationOnS1(!debarc1);
       TheWalk.ClassificationOnS2(!debarc2);
       TheWalk.Check2d(true); // It should be strict (PMN)
+      const int                 aNbPointsBefore = Lin->NbPoints();
+      const BRepBlend_Extremity aStartOnS1      = Lin->StartPointOnFirst();
+      const BRepBlend_Extremity aStartOnS2      = Lin->StartPointOnSecond();
       TheWalk.Continu(Func, FInv, Target);
+      // A prolongation that stopped before its target without reaching a restriction ends where
+      // the walk could not carry the section further. Where the surface beyond the edge folds,
+      // the sections approach a singular one, moving ever faster along the surfaces as the guide
+      // advances, and no surface within the tolerance passes through them: a prolongation over
+      // which the blend cannot be approximated is discarded, as BRepBlend_Walking::Continu
+      // discards a prolongation along a restriction that does not end on the other surface.
+      if (Lin->NbPoints() > aNbPointsBefore && Lin->StartPointOnFirst().NbPointOnRst() == 0
+          && Lin->StartPointOnSecond().NbPointOnRst() == 0
+          && Lin->Point(1).Parameter() > Target + 10 * TolGuide
+          && !ChFi3d_IsApproximated(Lin,
+                                    1,
+                                    Lin->NbPoints() - aNbPointsBefore + 1,
+                                    Func,
+                                    tolapp3d,
+                                    tolappangle,
+                                    myConti))
+      {
+        Lin->Remove(1, Lin->NbPoints() - aNbPointsBefore);
+        Lin->SetStartPoints(aStartOnS1, aStartOnS2);
+      }
       TheWalk.ClassificationOnS1(true);
       TheWalk.ClassificationOnS2(true);
       TheWalk.Check2d(false);
@@ -2275,7 +2324,30 @@ bool ChFi3d_Builder::ComputeData(occ::handle<ChFiDS_SurfData>&           Data,
       TheWalk.ClassificationOnS1(!finarc1);
       TheWalk.ClassificationOnS2(!finarc2);
       TheWalk.Check2d(true); // It should be strict (PMN)
+      const int                 aNbPointsBefore = Lin->NbPoints();
+      const BRepBlend_Extremity anEndOnS1       = Lin->EndPointOnFirst();
+      const BRepBlend_Extremity anEndOnS2       = Lin->EndPointOnSecond();
       TheWalk.Continu(Func, FInv, Target);
+      // A prolongation that stopped before its target without reaching a restriction ends where
+      // the walk could not carry the section further. Where the surface beyond the edge folds,
+      // the sections approach a singular one, moving ever faster along the surfaces as the guide
+      // advances, and no surface within the tolerance passes through them: a prolongation over
+      // which the blend cannot be approximated is discarded, as BRepBlend_Walking::Continu
+      // discards a prolongation along a restriction that does not end on the other surface.
+      if (Lin->NbPoints() > aNbPointsBefore && Lin->EndPointOnFirst().NbPointOnRst() == 0
+          && Lin->EndPointOnSecond().NbPointOnRst() == 0
+          && Lin->Point(Lin->NbPoints()).Parameter() < Target - 10 * TolGuide
+          && !ChFi3d_IsApproximated(Lin,
+                                    aNbPointsBefore,
+                                    Lin->NbPoints(),
+                                    Func,
+                                    tolapp3d,
+                                    tolappangle,
+                                    myConti))
+      {
+        Lin->Remove(aNbPointsBefore + 1, Lin->NbPoints());
+        Lin->SetEndPoints(anEndOnS1, anEndOnS2);
+      }
       TheWalk.ClassificationOnS1(true);
       TheWalk.ClassificationOnS2(true);
       TheWalk.Check2d(false);
