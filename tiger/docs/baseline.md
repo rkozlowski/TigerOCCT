@@ -32,9 +32,39 @@ precision-bit-driver.t3f:73:5: error T3D3110: body operation must produce one va
 
 and exits 3, on every run; with the 8.0.1 libraries it exits 0. The other 73
 example models give the same outcome with both. This matches Tiger3dForge's
-own diagnosis. It is a known 8.0.2 defect, not acceptable behaviour; no algorithm has been
-changed yet, and no reproduction has been sent upstream (see `AGENTS.md`,
-*Security and legal constraints*).
+own diagnosis. It is a known 8.0.2 defect, not acceptable behaviour, and no
+reproduction has been sent upstream (see `AGENTS.md`, *Security and legal
+constraints*). **Cause found, correction pending:** `Approx_SameParameter`
+reports a tolerance sampled uniformly that can understate the deviation of the
+2d curve it returns several times, and upstream's #1501 (`d345580578`) made a
+common fillet reach it. A correction is prepared, but it changes the outcome
+of twelve upstream Draw cases whose references were recorded from such
+understated tolerances, and updating those references is the Architect's
+decision.
+
+### Fillets that throw, fail or approximate beyond their tolerance
+
+Found with Tiger3dForge's Panda model (an imported outline whose top edges
+could not be filleted at any radius) and reproduced without it: an edge whose
+first derivative vanishes at a vertex makes `BRepFilletAPI_MakeFillet::Add`
+throw; a stripe prolonged along a wall that turns back past a free vertex
+fails; and a blend approximation that misses its tolerance is kept as a
+success. **Corrected** in TigerOCCT ([changes.md](changes.md), *Fillets*).
+
+### Understated tolerances of kept 2d curves
+
+`BRepLib::SameParameter` keeps a given 2d curve under the error it samples at
+23 points, which can understate it: in `mkface after_extsurf_and_offset A5`
+two curves exceed their tolerance by a factor of 1.45 (8.2e-7 against
+5.7e-7), and the shape fails the exact validity check. Not corrected.
+
+### Timing-sensitive Draw cases
+
+`bugs caf bug31918_1` (a document load-time ratio) and `bugs modalg_7 bug83`
+(a section within 0.1 s of wall-clock time) compare elapsed times. Each failed
+once in a full run of 8 parallel workers under the CPU limit, where nothing
+they run had changed, and passed when rerun alone. A failure of either is
+checked by a rerun before it is attributed to a change.
 
 ### `bugs modalg_7 bug26034` on Windows and Linux
 

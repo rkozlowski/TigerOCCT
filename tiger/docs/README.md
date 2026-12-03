@@ -56,6 +56,7 @@ Tiger3dForge, and Tiger3dForge decides on its own when to move to it.
 | [repository.md](repository.md) | Remotes, branches, the baseline, upstream synchronization, GitHub configuration |
 | [build.md](build.md) | Prerequisites, build profiles, commands, execution limits, testing, the Linux Lab |
 | [baseline.md](baseline.md) | The verified 8.0.2 baseline: conditions, results, timings, known defects |
+| [changes.md](changes.md) | TigerOCCT's corrections to the OCCT source: defect, cause, correction, tests, evidence, cost |
 | [distribution.md](distribution.md) | Package contents, versioning, release model, LGPL obligations |
 | [licensing.md](licensing.md) | Licensing decisions and the evaluation of every third-party item |
 
