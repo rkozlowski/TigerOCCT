@@ -386,6 +386,22 @@ static void UpdateLine(occ::handle<BRepBlend_Line>& Line, const bool isfirst)
   }
 }
 
+//=================================================================================================
+
+// Whether a blend approximation reached the 3d tolerance it was asked for. BRepBlend_AppSurface
+// reports a result (IsDone) whenever it has one, also one whose surface lies farther from the
+// computed sections than that tolerance; the fillet built on it would not be the blend, while the
+// edges built on it would take the missed tolerance as theirs and the result would pass as valid.
+// The tolerance of the 2d curves is not judged here: it is parametric, and the edges built on
+// them are given the 3d deviation of their curves on surface.
+static bool ChFi3d_ReachedTolerance(const BRepBlend_AppSurface& theApprox, const double theTol3d)
+{
+  double aReached3d = 0.0;
+  double aReached2d = 0.0;
+  theApprox.TolReached(aReached3d, aReached2d);
+  return aReached3d <= theTol3d;
+}
+
 //=======================================================================
 // function : CompleteData
 // purpose  : Calculates curves and CommonPoints from the data
@@ -537,7 +553,7 @@ bool ChFi3d_Builder::CompleteData(occ::handle<ChFiDS_SurfData>&         Data,
                               myConti,
                               Degmax,
                               Segmax);
-  if (!approx.IsDone())
+  if (!approx.IsDone() || !ChFi3d_ReachedTolerance(approx, tolapp3d))
   {
 #ifdef OCCT_DEBUG
     std::cout << "Approximation non faite !!!" << std::endl;
@@ -573,7 +589,7 @@ bool ChFi3d_Builder::CompleteData(occ::handle<ChFiDS_SurfData>&         Data,
                               1.e-5,       // tolapp2d, tolerance max
                               tolappangle, // Contact G1
                               myConti);
-  if (!approx.IsDone())
+  if (!approx.IsDone() || !ChFi3d_ReachedTolerance(approx, tolapp3d))
   {
 #ifdef OCCT_DEBUG
     std::cout << "Approximation is not done!" << std::endl;
@@ -609,7 +625,7 @@ bool ChFi3d_Builder::CompleteData(occ::handle<ChFiDS_SurfData>&         Data,
                               1.e-5,       // tolapp2d, tolerance max
                               tolappangle, // Contact G1
                               myConti);
-  if (!approx.IsDone())
+  if (!approx.IsDone() || !ChFi3d_ReachedTolerance(approx, tolapp3d))
   {
 #ifdef OCCT_DEBUG
     std::cout << "Approximation non faite !!!" << std::endl;
