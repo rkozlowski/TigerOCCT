@@ -2063,9 +2063,10 @@ void BRepBlend_Walking::InternalPerform(Blend_Function& Func,
 
         if (recad1)
         {
-          double wtemp;
-          wtemp = solrst1(2);
-          if ((param - wtemp) / sens >= -10 * tolgui)
+          // A reframing lies between the last accepted section and the current one: one behind the
+          // last section is a solution on another branch of the blend, as one ahead of the current.
+          const double wtemp = solrst1(2);
+          if ((param - wtemp) / sens >= -10 * tolgui && (wtemp - parprec) / sens >= -10 * tolgui)
           {
             w1      = solrst1(2);
             control = true;
@@ -2093,9 +2094,10 @@ void BRepBlend_Walking::InternalPerform(Blend_Function& Func,
 
         if (recad2)
         {
-          double wtemp;
-          wtemp = solrst2(2);
-          if ((param - wtemp) / sens >= -10 * tolgui)
+          // A reframing lies between the last accepted section and the current one: one behind the
+          // last section is a solution on another branch of the blend, as one ahead of the current.
+          const double wtemp = solrst2(2);
+          if ((param - wtemp) / sens >= -10 * tolgui && (wtemp - parprec) / sens >= -10 * tolgui)
           {
             w2      = solrst2(2);
             control = true;
