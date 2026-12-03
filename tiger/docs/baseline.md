@@ -38,7 +38,7 @@ constraints*). **Cause found, correction pending:** `Approx_SameParameter`
 reports a tolerance sampled uniformly that can understate the deviation of the
 2d curve it returns several times, and upstream's #1501 (`d345580578`) made a
 common fillet reach it. A correction is prepared, but it changes the outcome
-of twelve upstream Draw cases whose references were recorded from such
+of eleven upstream Draw cases whose references were recorded from such
 understated tolerances, and updating those references is the Architect's
 decision.
 
