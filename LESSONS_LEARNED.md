@@ -46,3 +46,18 @@ TKPrim` reaches CMake as two arguments; on Linux, `Get-Command` may also return
 `/usr/bin/x` and `/bin/x` together. Child processes with an argument list go
 through `Invoke-TigerOcctProcess` (`TigerOcct.psm1`, `ProcessStartInfo.ArgumentList`),
 or the limiter on Windows; never `Start-Process`.
+
+## A kernel correction is judged on a corpus, not on the case it fixes
+
+The first `Approx_SameParameter` correction made `precision-bit-driver` build,
+passed its new tests and changed no GTest; Tiger3dForge's corpus, under library
+substitution, then showed the Utah teapot's shell invalid. The function's early
+returns (the curve already same-parameter, too few points) still reported the
+uniformly sampled tolerance, so two paths of one function judged deviation
+differently. Likewise, discarding every stalled fillet prolongation fixed the
+Panda case and broke `chamfer dist_dist_complex B8`, and judging a blend's
+reached 2d tolerance (parametric, not a distance) refused results that were
+within their 3d tolerance. Run every correction against the 39 Tiger3dForge
+example models that fillet or chamfer and the affected Draw groups before
+calling it done, and make every exit of a changed function report the same
+measure.
