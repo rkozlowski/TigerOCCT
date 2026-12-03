@@ -109,23 +109,29 @@ TigerOCCT follows TigerAiCore's release model (TigerAiCore
   without build metadata), records the release set, and creates the annotated
   tag `v<version>` and a draft GitHub Release `TigerOCCT <version>` with the
   notes in `.github/release-notes/<version>.md`.
-- **Release set.** The two platform archives, the corresponding source
-  archive, the licence and exception texts (`License`), the package records,
-  `release-artifacts.json` and `SHA256SUMS.txt`. No privacy statement applies:
-  TigerOCCT is a library that collects, stores and transmits nothing.
+- **Release set.** Recorded in `release-artifacts.json` by the artifact kinds
+  of TigerAiCore's release record:
+
+  | Artifact | Kind |
+  | --- | --- |
+  | `TigerOCCT-<version>-windows-x64.zip`, `TigerOCCT-<version>-linux-x64.tar.gz` | `LibraryPackage`, one per platform |
+  | `TigerOCCT-<version>-source.tar.gz` | `SourcePackage`: the complete corresponding source the LGPL requires beside the binaries, built by the release action from the release commit (GitHub's generated tag archives are not part of the set) |
+  | `tigerocct-package-windows-x64.json`, `tigerocct-package-linux-x64.json` | `PackageMetadata`: each package's record, distributed beside it (the copy inside a package is part of that package) |
+  | `LICENSE_LGPL_21.txt`, `OCCT_LGPL_EXCEPTION.txt` | `License` |
+
+  `release-artifacts.json` and `SHA256SUMS.txt` are the release record and its
+  checksums, not artifacts of the set. No privacy statement applies: TigerOCCT
+  is a library that collects, stores and transmits nothing.
 - **Validation** retrieves the drafted set, proves it against the record, and
   runs `Test-TigerOcctPackage.ps1` on each platform (Windows locally,
   Linux in TigerLinuxLab) and the Tiger3dForge workload against it.
 - **Publication** is the Architect's.
 
 Status: **no release workflow exists yet and nothing has been released.**
-Before the first release:
-
-1. TigerAiCore's release record has no artifact kind for a library archive or
-   a source archive (its kinds are installers, WinGet manifests, NuGet
-   packages and symbols, licence and privacy statement); adding one is a
-   TigerAiCore change and comes first.
-2. The release action itself - the only hosted CI TigerOCCT will have - is
-   written and its first run closed as TigerAiCore's open-loop rule requires,
-   including whether a hosted Windows image provides the v145 toolset, or
-   whether the action pins an available toolset and the release documents it.
+TigerAiCore's release record has the artifact kinds the set needs
+(`LibraryPackage`, `SourcePackage` and `PackageMetadata`, TigerAiCore 1.37.0).
+Before the first release, the release action itself - the only hosted CI
+TigerOCCT will have, while GitHub Actions stay disabled until then - is
+written and its first run closed as TigerAiCore's open-loop rule requires,
+including whether a hosted Windows image provides the v145 toolset, or whether
+the action pins an available toolset and the release documents it.

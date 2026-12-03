@@ -8,7 +8,11 @@ policy_kind = "project-overrides"
 # No project-specific attribution decision has been made: every new attribution
 # obligation stays at the Architect's gate, as in the TigerAiCore default. The
 # notices TigerOCCT inherits from OCCT itself are obligations of the approved
-# rule below, met as tiger/docs/distribution.md describes.
+# rule below, met as tiger/docs/distribution.md describes. The attributions the
+# Architect has approved one by one - the Unicode-3.0 and DelaBella (MIT) notices
+# of the packages' third-party portions - and the Architect's test-only approval
+# of Tcl/Tk are recorded in tiger/docs/licensing.md, not as rules here: neither
+# widens what any other material may do.
 [attribution]
 decision = "architect-approval-required"
 fulfillment = []
