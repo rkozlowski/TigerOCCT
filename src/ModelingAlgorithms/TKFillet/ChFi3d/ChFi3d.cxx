@@ -27,6 +27,7 @@
 #include <BRepTools.hxx>
 #include <IntTools_Tools.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BlendFunc.hxx>
 #include <BRepTopAdaptor_TopolTool.hxx>
 #include <LocalAnalysis_SurfaceContinuity.hxx>
 #include <TopOpeBRepTool_TOOL.hxx>
@@ -294,6 +295,31 @@ bool ChFi3d::IsTangentFaces(const TopoDS_Edge&  theEdge,
   return dot >= 0.;
 }
 
+//=================================================================================================
+
+// Unit normal DU ^ DV of a face's surface at a point of the face. Where it vanishes, at a singular
+// point of the parametrization (as along the line an extruded curve sweeps from an end where its
+// first derivative vanishes), the normal is its limit from inside the face, taken as and with the
+// same threshold as the blend functions take it (BlendFunc::ComputeNormal); the normal is
+// undefined only if that limit is.
+static gp_Vec ChFi3d_FaceNormal(const BRepAdaptor_Surface& theSurface,
+                                const gp_Pnt2d&            theUV,
+                                const gp_Vec&              theDU,
+                                const gp_Vec&              theDV)
+{
+  gp_Vec aNormal = theDU.Crossed(theDV);
+  if (aNormal.Magnitude() < 1.e-15)
+  {
+    const occ::handle<Adaptor3d_Surface> aSurface = new BRepAdaptor_Surface(theSurface);
+    gp_Vec                               aLimit;
+    if (BlendFunc::ComputeNormal(aSurface, theUV, aLimit))
+    {
+      return aLimit;
+    }
+  }
+  return aNormal.Normalized();
+}
+
 //=======================================================================
 // function : ConcaveSide
 // purpose  : calculate the concave face at the neighborhood of the border of
@@ -380,15 +406,13 @@ int ChFi3d::ConcaveSide(const BRepAdaptor_Surface& S1,
   p2d1 = pc1.Value(par);
   p2d2 = pc2.Value(par);
   S1.D1(p2d1.X(), p2d1.Y(), pt1, DU1, DV1);
-  ns1 = DU1.Crossed(DV1);
-  ns1.Normalize();
+  ns1 = ChFi3d_FaceNormal(S1, p2d1, DU1, DV1);
   if (F1.Orientation() == TopAbs_REVERSED)
   {
     ns1.Reverse();
   }
   S2.D1(p2d2.X(), p2d2.Y(), pt2, DU2, DV2);
-  ns2 = DU2.Crossed(DV2);
-  ns2.Normalize();
+  ns2 = ChFi3d_FaceNormal(S2, p2d2, DU2, DV2);
   if (F2.Orientation() == TopAbs_REVERSED)
   {
     ns2.Reverse();

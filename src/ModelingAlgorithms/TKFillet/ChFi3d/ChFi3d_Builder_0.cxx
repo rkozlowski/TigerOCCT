@@ -4810,6 +4810,25 @@ static bool ChFi3d_IsG2Closed(const occ::handle<Geom_Curve>& theCurve, const dou
 
 //=================================================================================================
 
+// Whether the first derivative of a curve is non-null at both of its ends. Where it vanishes (as
+// for a Bezier segment whose control point coincides with its end point), the curve still has a
+// tangent but its parametrization is singular: a guideline that keeps it has no direction at that
+// end.
+static bool ChFi3d_IsRegularAtEnds(const occ::handle<Geom_Curve>& theCurve)
+{
+  gp_Pnt aPnt;
+  gp_Vec aD1;
+  theCurve->D1(theCurve->FirstParameter(), aPnt, aD1);
+  if (aD1.Magnitude() <= gp::Resolution())
+  {
+    return false;
+  }
+  theCurve->D1(theCurve->LastParameter(), aPnt, aD1);
+  return aD1.Magnitude() > gp::Resolution();
+}
+
+//=================================================================================================
+
 Standard_EXPORT void ChFi3d_PerformElSpine(occ::handle<ChFiDS_ElSpine>& HES,
                                            occ::handle<ChFiDS_Spine>&   Spine,
                                            const GeomAbs_Shape          continuity,
@@ -4817,7 +4836,7 @@ Standard_EXPORT void ChFi3d_PerformElSpine(occ::handle<ChFiDS_ElSpine>& HES,
                                            const bool                   IsOffset)
 {
 
-  bool                           periodic, Bof, checkdeb, cepadur, bIsSmooth;
+  bool                           periodic, Bof, checkdeb, cepadur, bIsSmooth, bIsRegular;
   int                            IEdge, IF, IL, nbed, iToApproxByC2;
   double                         WF, WL, Wrefdeb, Wreffin, nwf, nwl, period, pared = 0., tolpared;
   double                         First, Last, epsV, urefdeb, tolrac;
@@ -4999,8 +5018,9 @@ Standard_EXPORT void ChFi3d_PerformElSpine(occ::handle<ChFiDS_ElSpine>& HES,
   // Smoothing of the curve
   iToApproxByC2 = 0;
   aContinuity   = TC->Continuity();
-  bIsSmooth     = ChFi3d_IsSmooth(TC);
-  if (aContinuity < GeomAbs_C2 && !bIsSmooth)
+  bIsRegular    = ChFi3d_IsRegularAtEnds(TC);
+  bIsSmooth     = bIsRegular && ChFi3d_IsSmooth(TC);
+  if (!bIsRegular || (aContinuity < GeomAbs_C2 && !bIsSmooth))
   {
     ++iToApproxByC2;
     BS = ChFi3d_ApproxByC2(TC);
@@ -5085,8 +5105,9 @@ Standard_EXPORT void ChFi3d_PerformElSpine(occ::handle<ChFiDS_ElSpine>& HES,
     //
     // Smoothing of the curve
     aContinuity = TC->Continuity();
-    bIsSmooth   = ChFi3d_IsSmooth(TC);
-    if (aContinuity < GeomAbs_C2 && !bIsSmooth)
+    bIsRegular  = ChFi3d_IsRegularAtEnds(TC);
+    bIsSmooth   = bIsRegular && ChFi3d_IsSmooth(TC);
+    if (!bIsRegular || (aContinuity < GeomAbs_C2 && !bIsSmooth))
     {
       ++iToApproxByC2;
       BS = ChFi3d_ApproxByC2(TC);

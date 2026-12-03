@@ -16,6 +16,7 @@
 
 // Modified by isg, Thu Mar 17 09:21:31 1994
 
+#include <BRepLProp_CLProps.hxx>
 #include <BRep_Tool.hxx>
 #include <ChFiDS_Spine.hxx>
 #include <ElCLib.hxx>
@@ -784,6 +785,24 @@ void ChFiDS_Spine::D1(const double AbsC, gp_Pnt& P, gp_Vec& V1)
     //    GCP.Perform(myCurve,L,myCurve.FirstParameter(),uapp,BRep_Tool::Tolerance(myCurve.Edge()));
     GCPnts_AbscissaPoint GCP(myCurve, L, myCurve.FirstParameter(), uapp);
     myCurve.D1(GCP.Parameter(), P, V1);
+    if (V1.Magnitude() <= gp::Resolution())
+    {
+      // The first derivative vanishes (as at the end of a Bezier segment whose control point
+      // coincides with its end point): the unit tangent is that of the first non-null derivative,
+      // and is undefined (null) only if every derivative up to the third vanishes.
+      BRepLProp_CLProps aProps(myCurve, GCP.Parameter(), 3, gp::Resolution());
+      gp_Dir            aTangent;
+      if (aProps.IsTangentDefined())
+      {
+        aProps.Tangent(aTangent);
+        V1 = gp_Vec(aTangent);
+      }
+      if (spine.Value(Index).Orientation() == TopAbs_REVERSED)
+      {
+        V1.Reverse();
+      }
+      return;
+    }
     double D1 = 1. / V1.Magnitude();
     if (spine.Value(Index).Orientation() == TopAbs_REVERSED)
     {

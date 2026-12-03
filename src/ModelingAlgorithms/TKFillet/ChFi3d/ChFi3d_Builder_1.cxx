@@ -20,6 +20,7 @@
 #include <Blend_FuncInv.hxx>
 #include <Blend_RstRstFunction.hxx>
 #include <BRepBlend_Line.hxx>
+#include <BRepLProp_CLProps.hxx>
 #include <BRepLProp_SLProps.hxx>
 #include <BRepTopAdaptor_TopolTool.hxx>
 #include <ChFi3d.hxx>
@@ -877,6 +878,30 @@ void ChFi3d_Builder::PerformExtremity(const occ::handle<ChFiDS_Spine>& Spine)
   }
 }
 
+//=================================================================================================
+
+// Direction of travel of an edge's curve at the parameter of one of its ends, oriented with the
+// parameter. Where the first derivative vanishes there (as for a Bezier segment whose control point
+// coincides with its end point), the curve still has a tangent: that of its first non-null
+// derivative. Returns theD1 when the tangent is undefined.
+static gp_Vec ChFi3d_TravelDirection(const BRepAdaptor_Curve& theCurve,
+                                     const double             theParam,
+                                     const gp_Vec&            theD1)
+{
+  if (theD1.Magnitude() > gp::Resolution())
+  {
+    return theD1;
+  }
+  BRepLProp_CLProps aProps(theCurve, theParam, 3, gp::Resolution());
+  if (!aProps.IsTangentDefined())
+  {
+    return theD1;
+  }
+  gp_Dir aTangent;
+  aProps.Tangent(aTangent);
+  return gp_Vec(aTangent);
+}
+
 //=======================================================================
 // function : PerformElement
 // purpose  :  find all mutually tangent edges ;
@@ -952,8 +977,10 @@ bool ChFi3d_Builder::PerformElement(const occ::handle<ChFiDS_Spine>& Spine,
     CEc.Initialize(Ec);
     Wl = BRep_Tool::Parameter(VStart, Ec);
     CEc.D1(Wl, P2, V1);
+    V1 = ChFi3d_TravelDirection(CEc, Wl, V1);
     Wl = BRep_Tool::Parameter(LVEc, Ec);
     CEc.D1(Wl, P2, V2);
+    V2                  = ChFi3d_TravelDirection(CEc, Wl, V2);
     bool IsFaceTangency = FaceTangency(Ec, Ec, VStart);
     if (V1.IsParallel(V2, ta) || IsFaceTangency)
     {
@@ -984,6 +1011,7 @@ bool ChFi3d_Builder::PerformElement(const occ::handle<ChFiDS_Spine>& Spine,
       degeneOnEc = TangentOnVertex(LVEc, Ec, myEFMap, ta);
       CEc.Initialize(Ec);
       CEc.D1(Wl, P2, V1);
+      V1 = ChFi3d_TravelDirection(CEc, Wl, V1);
       Nb = Spine->NbEdges();
 
       for (It.Initialize(myVEMap(LVEc)); It.More(); It.Next())
@@ -1007,6 +1035,7 @@ bool ChFi3d_Builder::PerformElement(const occ::handle<ChFiDS_Spine>& Spine,
           Wf = BRep_Tool::Parameter(FVEv, Ev);
           CEv.Initialize(Ev);
           CEv.D1(Wf, P2, V2);
+          V2              = ChFi3d_TravelDirection(CEv, Wf, V2);
           double av1v2    = V1.Angle(V2);
           bool   rev      = (Or1 != curor);
           bool   OnAjoute = false;
@@ -1096,6 +1125,7 @@ bool ChFi3d_Builder::PerformElement(const occ::handle<ChFiDS_Spine>& Spine,
         degeneOnEc = TangentOnVertex(FVEc, Ec, myEFMap, ta);
         CEc.Initialize(Ec);
         CEc.D1(Wl, P2, V1);
+        V1 = ChFi3d_TravelDirection(CEc, Wl, V1);
         Nb = Spine->NbEdges();
 
         for (It.Initialize(myVEMap(FVEc)); It.More(); It.Next())
@@ -1118,6 +1148,7 @@ bool ChFi3d_Builder::PerformElement(const occ::handle<ChFiDS_Spine>& Spine,
             Wf = BRep_Tool::Parameter(LVEv, Ev);
             CEv.Initialize(Ev);
             CEv.D1(Wf, P2, V2);
+            V2              = ChFi3d_TravelDirection(CEv, Wf, V2);
             double av1v2    = V1.Angle(V2);
             bool   rev      = (Or1 != curor);
             bool   OnAjoute = false;
