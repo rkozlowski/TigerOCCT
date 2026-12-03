@@ -64,6 +64,7 @@ $selections = switch ($Tier) { 'none' { @() } 'smoke' { $smoke } 'standard' { $s
 function Invoke-InEnvironment([string] $Step, [string] $CommandLine) {
     # Runs one command after upstream's own environment script, under the limit.
     $log = Join-Path $out "$Step.log"
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     if ($IsWindows) {
         $wrapper = Join-Path $out "$Step.cmd"
         # Upstream's env.bat derives CASROOT from its own folder, which the Unix layout puts in bin/,
@@ -103,7 +104,11 @@ function Invoke-InEnvironment([string] $Step, [string] $CommandLine) {
         $code = Invoke-TigerOcctCommand -FilePath bash -ArgumentList @($wrapper) -LogPath $log -TimeoutSeconds $timeout -WorkingDirectory $out
     }
     $limits = [IO.Path]::ChangeExtension($log, '.limits.json')
-    [pscustomobject]@{ ExitCode = $code; Log = $log; Limits = if (Test-Path -LiteralPath $limits) { Get-Content -LiteralPath $limits -Raw | ConvertFrom-Json } else { $null } }
+    # Windows: the limiter's record. Linux has no limiter record (the guest's processors are the limit), only the time.
+    $measured = if (Test-Path -LiteralPath $limits) { Get-Content -LiteralPath $limits -Raw | ConvertFrom-Json } else {
+        [pscustomobject]@{ elapsedSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1); cpuSeconds = $null; averageMachineShare = $null; peakMachineShare = $null }
+    }
+    [pscustomobject]@{ ExitCode = $code; Log = $log; Limits = $measured }
 }
 
 $summary = [ordered]@{

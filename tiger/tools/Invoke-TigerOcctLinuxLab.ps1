@@ -71,17 +71,14 @@ $arguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', (Join-Path $
     '-HostScript', (Join-Path (Get-TigerOcctRoot) 'tiger/lab/linux/linux-host.ps1'), '-TimeoutMinutes', $TimeoutMinutes,
     '-OutputRoot', (Join-Path $out 'artifacts'), '-ResultPath', $resultPath)
 Write-Host "== TigerLinuxLab job tigerocct-$Name ($version; verification: $([bool]$Verification), Draw tier $DrawTier)"
-$process = Start-Process -FilePath 'pwsh' -ArgumentList $arguments -NoNewWindow -PassThru
-if (-not $process.WaitForExit([int][TimeSpan]::FromMinutes($TimeoutMinutes + 30).TotalMilliseconds)) {
-    try { $process.Kill($true) } catch { }
-    Write-Host 'FAIL  the Lab did not return in time.'
-    exit 1
-}
-Write-Host "Lab exit code: $($process.ExitCode) (0 OK, 1 failed, 2 BUSY/UNAVAILABLE, 3 TIMEOUT)"
+# The Lab's own timeout ends the job; its teardown continues after it, hence the headroom.
+$labExit = Invoke-TigerOcctProcess -FilePath (Get-Process -Id $PID).Path -ArgumentList $arguments -TimeoutMinutes ($TimeoutMinutes + 30)
+if ($labExit -eq 124) { Write-Host 'FAIL  the Lab did not return in time.'; exit 1 }
+Write-Host "Lab exit code: $labExit (0 OK, 1 failed, 2 BUSY/UNAVAILABLE, 3 TIMEOUT)"
 if (-not (Test-Path -LiteralPath $resultPath)) { Write-Host 'FAIL  the Lab wrote no result.'; exit 1 }
 $result = Get-Content -LiteralPath $resultPath -Raw -Encoding utf8 | ConvertFrom-Json
 Write-Host "Status: $($result.status)  $($result.message)"
 Write-Host "Output: $($result.outputPath)"
 if ($result.outputPath -and (Test-Path -LiteralPath (Join-Path $result.outputPath 'summary.txt'))) { Get-Content -LiteralPath (Join-Path $result.outputPath 'summary.txt') }
-if ($process.ExitCode -ne 0 -or $result.status -ne 'OK') { exit 1 }
+if ($labExit -ne 0 -or $result.status -ne 'OK') { exit 1 }
 exit 0

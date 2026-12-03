@@ -11,7 +11,7 @@ name.
 | --- | --- |
 | `include/opencascade/` | The public headers of the shipped toolkits, as upstream installs them |
 | `bin/` | Windows: the toolkits' DLLs; upstream's environment scripts (`env.bat`, `custom*.bat` on Windows, `env.sh` on Linux) |
-| `lib/` | Windows: import libraries; Linux: the shared libraries (`libTK*.so*`, run path `$ORIGIN`) |
+| `lib/` | Windows: import libraries; Linux: the shared libraries (`libTK*.so.<version>`, with `libTK*.so` and the SONAME `libTK*.so.<major>.<minor>` as symbolic links; run path `$ORIGIN`) |
 | `lib/cmake/opencascade/` | Upstream's CMake package configuration: `find_package(OpenCASCADE CONFIG)`, relocatable |
 | `share/opencascade/resources/` | Upstream's runtime resources, as upstream installs them (shaders, textures, messages, unit tables and the rest of `resources/`) |
 | `LICENSE_LGPL_21.txt`, `OCCT_LGPL_EXCEPTION.txt` | OCCT's licence and exception, unchanged |
@@ -39,7 +39,8 @@ Beside each package archive, in `work/packages/<version>/`:
 The package record names the version, whether it is a release, the upstream
 release and commit, the source commit and state and the source archive's
 SHA-256, the licence expression, the build's options, toolchain, host and
-dependencies, the toolkits, and every file with its size and SHA-256.
+dependencies, the toolkits, and every file with its size and SHA-256 (a
+symbolic link with its target).
 
 Upstream's install files carry the build machine's paths in places a package
 does not use: the installed `OpenCASCADEConfig.cmake` takes every path from its

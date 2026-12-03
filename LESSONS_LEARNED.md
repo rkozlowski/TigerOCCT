@@ -29,10 +29,20 @@ with `-f` exits 0 either way. `Test-TigerOcct.ps1` sets `CASROOT`,
 `env.bat`, and treats a Draw run with no test cases as a failure, never as a
 pass.
 
-## `pwsh -File` cannot pass an array parameter
+## PowerShell argument passing: arrays and quoting
+
+### `pwsh -File` cannot pass an array parameter
 
 `pwsh -File script.ps1 -ArgumentList a, b` binds the single string `a,b` (or
 misbinds what follows), and `--` is not honoured. Scripts that take a list
 either split a comma-separated value themselves (`Initialize-TigerOcctDependencies.ps1 -Id`)
 or are called with `&` from PowerShell (`Invoke-TigerOcctLimited.ps1
 -ArgumentList`, as the `tiger/tools` scripts do).
+
+### `Start-Process -ArgumentList` does not quote
+
+It joins the arguments with spaces, so `-DBUILD_ADDITIONAL_TOOLKITS=TKFillet
+TKPrim` reaches CMake as two arguments; on Linux, `Get-Command` may also return
+`/usr/bin/x` and `/bin/x` together. Child processes with an argument list go
+through `Invoke-TigerOcctProcess` (`TigerOcct.psm1`, `ProcessStartInfo.ArgumentList`),
+or the limiter on Windows; never `Start-Process`.

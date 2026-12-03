@@ -64,6 +64,7 @@ for b in "$TIGEROCCT_WORK"/build/*; do
 done
 [ -d "$TIGEROCCT_WORK/packages" ] && cp -r "$TIGEROCCT_WORK/packages" "$results/"
 [ -d "$TIGEROCCT_WORK/package-test" ] && find "$TIGEROCCT_WORK/package-test" -maxdepth 2 -name '*.log' -exec cp {} "$results/" \;
-[ -d "$TIGEROCCT_WORK/results" ] && cp -r "$TIGEROCCT_WORK/results" "$results/tests"
+# Test logs and summaries; Draw's images stay in the guest (a full run writes close to 1 GB of them).
+[ -d "$TIGEROCCT_WORK/results" ] && cp -r "$TIGEROCCT_WORK/results" "$results/tests" && find "$results/tests" -name '*.png' -delete
 if [ $status -eq 0 ]; then echo "PASS linux $version"; else echo "FAIL linux $version"; fi
 exit $status

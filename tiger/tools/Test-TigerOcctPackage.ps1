@@ -47,9 +47,19 @@ foreach ($file in 'LICENSE_LGPL_21.txt', 'OCCT_LGPL_EXCEPTION.txt', 'TIGEROCCT-N
 }
 $bad = @($record.files | Where-Object {
     $path = Join-Path $package $_.path
-    -not (Test-Path -LiteralPath $path) -or (Get-TigerOcctSha256 $path) -ne $_.sha256
+    if ($_.PSObject.Properties['link']) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        -not $item -or $item.LinkType -ne 'SymbolicLink' -or $item.LinkTarget -ne $_.link -or -not (Test-Path -LiteralPath $path)
+    } else {
+        -not (Test-Path -LiteralPath $path) -or (Get-TigerOcctSha256 $path) -ne $_.sha256
+    }
 })
 Assert-That ($bad.Count -eq 0) "all $(@($record.files).Count) recorded files present with their SHA-256$(if ($bad) { ': ' + (($bad | Select-Object -First 5 | ForEach-Object path) -join ', ') })"
+if (-not $IsWindows) {
+    # Each library is stored once: its unversioned and SONAME names are links to the versioned file.
+    $copies = @(Get-ChildItem -LiteralPath (Join-Path $package 'lib') -File | Where-Object { $_.Name -match '^libTK.*\.so(\.\d+\.\d+)?$' -and $_.LinkType -ne 'SymbolicLink' } | ForEach-Object Name)
+    Assert-That ($copies.Count -eq 0) "shared libraries stored once, their other names as links$(if ($copies) { ': copies ' + (($copies | Select-Object -First 5) -join ', ') })"
+}
 Assert-That (Test-Path -LiteralPath (Join-Path $out $record.source.archive)) "corresponding source archive $($record.source.archive) present"
 
 # The consumer, configured against the extracted package only.

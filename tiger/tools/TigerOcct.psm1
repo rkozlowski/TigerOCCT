@@ -85,6 +85,57 @@ function Get-TigerOcctSha256 {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+function Invoke-TigerOcctProcess {
+    <#
+    .SYNOPSIS
+        Runs a program with an exact argument vector - each argument passed as is, never re-split or
+        re-quoted - and returns its exit code. With -LogPath, standard output and then standard error
+        go to that file; otherwise to the console. With -TimeoutMinutes, the process tree is ended after
+        it and 124 is returned. It applies no CPU limit: on Windows use Invoke-TigerOcctCommand.
+    #>
+    param(
+        [Parameter(Mandatory)] [string] $FilePath,
+        [string[]] $ArgumentList = @(),
+        [string] $WorkingDirectory,
+        [string] $LogPath,
+        [double] $TimeoutMinutes = 0
+    )
+    $info = [Diagnostics.ProcessStartInfo]::new($FilePath)
+    foreach ($argument in $ArgumentList) { if ($null -ne $argument) { $info.ArgumentList.Add([string]$argument) } }
+    if ($WorkingDirectory) { $info.WorkingDirectory = $WorkingDirectory }
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = [bool]$LogPath
+    $info.RedirectStandardError = [bool]$LogPath
+    $process = [Diagnostics.Process]::Start($info)
+    $streams = @()
+    try {
+        $copies = @()
+        if ($LogPath) {
+            $streams = @([IO.File]::Create($LogPath), [IO.File]::Create("$LogPath.stderr"))
+            $copies = @($process.StandardOutput.BaseStream.CopyToAsync($streams[0]), $process.StandardError.BaseStream.CopyToAsync($streams[1]))
+        }
+        $limit = if ($TimeoutMinutes -gt 0) { [int][TimeSpan]::FromMinutes($TimeoutMinutes).TotalMilliseconds } else { -1 }
+        if (-not $process.WaitForExit($limit)) {
+            try { $process.Kill($true) } catch { }
+            $process.WaitForExit()
+            $code = 124
+        } else {
+            $process.WaitForExit()
+            $code = $process.ExitCode
+        }
+        if ($copies) { [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$copies) }
+    } finally {
+        foreach ($stream in $streams) { $stream.Dispose() }
+        $process.Dispose()
+    }
+    if ($LogPath) {
+        $errors = [IO.File]::ReadAllBytes("$LogPath.stderr")
+        if ($errors.Length) { $log = [IO.File]::Open($LogPath, 'Append'); try { $log.Write($errors, 0, $errors.Length) } finally { $log.Dispose() } }
+        Remove-Item -LiteralPath "$LogPath.stderr"
+    }
+    $code
+}
+
 function Invoke-TigerOcctCommand {
     <#
         Runs one external command to completion and returns its exit code. On Windows it runs under the
@@ -110,18 +161,13 @@ function Invoke-TigerOcctCommand {
             & $limiter -FilePath $FilePath -ArgumentList $ArgumentList -WorkingDirectory $WorkingDirectory -TimeoutSeconds $TimeoutSeconds -LogPath $LogPath -ResultPath $resultPath
             return $LASTEXITCODE
         }
-        $timeout = (Get-Command timeout -CommandType Application).Source
-        $all = @('--kill-after=30', "$TimeoutSeconds", $FilePath) + $ArgumentList
-        $process = Start-Process -FilePath $timeout -ArgumentList $all -WorkingDirectory $WorkingDirectory -RedirectStandardOutput $LogPath -RedirectStandardError "$LogPath.stderr" -NoNewWindow -PassThru
-        $process.WaitForExit()
-        if (Test-Path -LiteralPath "$LogPath.stderr") {
-            Get-Content -LiteralPath "$LogPath.stderr" | Add-Content -LiteralPath $LogPath
-            Remove-Item -LiteralPath "$LogPath.stderr"
-        }
-        return $process.ExitCode
+        # Linux: the guest's processors are the limit; coreutils `timeout` bounds the run.
+        $timeout = (Get-Command timeout -CommandType Application | Select-Object -First 1).Source
+        return Invoke-TigerOcctProcess -FilePath $timeout -ArgumentList (@('--kill-after=30', "$TimeoutSeconds", $FilePath) + @($ArgumentList)) `
+            -WorkingDirectory $WorkingDirectory -LogPath $LogPath
     } finally {
         foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
     }
 }
 
-Export-ModuleMember -Function Get-TigerOcctRoot, Get-TigerOcctPlatform, Get-TigerOcctWorkRoot, Get-TigerOcctVersion, Get-TigerOcctSourceState, Get-TigerOcctBuildVersion, Write-TigerOcctJson, Get-TigerOcctSha256, Invoke-TigerOcctCommand
+Export-ModuleMember -Function Get-TigerOcctRoot, Get-TigerOcctPlatform, Get-TigerOcctWorkRoot, Get-TigerOcctVersion, Get-TigerOcctSourceState, Get-TigerOcctBuildVersion, Write-TigerOcctJson, Get-TigerOcctSha256, Invoke-TigerOcctProcess, Invoke-TigerOcctCommand

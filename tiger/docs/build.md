@@ -66,7 +66,9 @@ package (TKOpenGl over EGL, as Tiger3dForge uses it) or `ON` for verification
 (the Draw harness's windows).
 
 The build tree is reused, so a second run is an incremental build; `-Clean`
-starts afresh. The installation is replaced on every run. `-Jobs` sets the
+starts afresh. The installation is replaced on every run. The TigerOCCT
+version is not compiled into the libraries, so a new commit that leaves OCCT
+unchanged rebuilds nothing: such a package rebuild took 36 s on Windows. `-Jobs` sets the
 parallel build jobs (Windows default 4 projects, each compiling with `/MP` up
 to the processors the CPU limit allows; Linux default the guest's processors).
 `tigerocct-build.json`, in the build tree and the installation, records the
@@ -173,7 +175,7 @@ every model in both, and compares outcomes and median times in
 `workload.json`. It only reads the Tiger3dForge checkout; its models are never
 committed here. `-Resummarize work/workload/<run>` rebuilds `workload.json`
 from a finished run's `runs.json` without running anything. One repetition of
-the 74 example models takes about an hour under the CPU limit.
+the 74 example models takes about 35 minutes.
 
 ## Linux
 
@@ -185,4 +187,8 @@ pwsh -File tiger/tools/Invoke-TigerOcctLinuxLab.ps1 -Verification -DrawTier smok
 Exports the working tree (`Export-TigerOcctSource.ps1`) and, in one
 TigerLinuxLab lease, installs the Draw harness's packages as `admin` and runs
 the same `tiger/tools` scripts as `developer` (`tiger/lab/linux/`). Results,
-logs and the package come back under `work/lab/linux/<run>`.
+logs and the package come back under `work/lab/linux/<run>`, as `results.tgz`;
+Draw's images stay in the guest. The guest's 4 virtual processors are its CPU
+limit; on Windows the build and test steps run under the shared Job Object, on
+Linux under coreutils `timeout` only. A Linux lease with `-Verification` builds
+both profiles from scratch, about 50 minutes before the first test.

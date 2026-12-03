@@ -55,7 +55,14 @@ if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -F
 $null = New-Item -ItemType Directory -Force -Path $stage
 
 # The installation as upstream's CMake installs it: include, lib (with cmake), bin, share.
-Copy-Item -Path (Join-Path $InstallDir '*') -Destination $stage -Recurse -Force
+if ($IsWindows) {
+    Copy-Item -Path (Join-Path $InstallDir '*') -Destination $stage -Recurse -Force
+} else {
+    # cp -a keeps the shared libraries' symbolic links (libTKx.so -> .so.8.0 -> .so.8.0.2); Copy-Item
+    # would copy each link's target, tripling the libraries.
+    & cp -a -- "$InstallDir/." $stage
+    if ($LASTEXITCODE -ne 0) { throw 'cp failed.' }
+}
 Remove-Item -LiteralPath (Join-Path $stage 'tigerocct-build.json') -Force
 
 # Licence, modification and source notices, at the package root where a recipient finds them.
@@ -148,8 +155,11 @@ if ($SourceArchivePath) {
 }
 
 # The record, written into the package and beside it.
+# A symbolic link is recorded as its target, not hashed as the file it points to.
 $files = Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEach-Object {
-    [ordered]@{ path = [IO.Path]::GetRelativePath($stage, $_.FullName).Replace('\', '/'); bytes = $_.Length; sha256 = Get-TigerOcctSha256 $_.FullName }
+    $relative = [IO.Path]::GetRelativePath($stage, $_.FullName).Replace('\', '/')
+    if ($_.LinkType -eq 'SymbolicLink') { [ordered]@{ path = $relative; link = $_.LinkTarget } }
+    else { [ordered]@{ path = $relative; bytes = $_.Length; sha256 = Get-TigerOcctSha256 $_.FullName } }
 }
 $record = [ordered]@{
     schemaVersion = 1
