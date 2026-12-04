@@ -65,8 +65,13 @@ It is a SemVer 2.0 pre-release-shaped string with a meaning of its own:
 `8.0.2-tiger.2` is a later TigerOCCT build of the same OCCT 8.0.2 API, and
 `8.0.3-tiger.1` moves to upstream 8.0.3. Any build other than the release
 action's carries build metadata naming its source,
-`8.0.2-tiger.1+g83f9abe9477a`, with `.dirty` added for a working tree with
-uncommitted changes, so a development package can never pass for a release.
+`8.0.2-tiger.1+g83f9abe9477a`, and for a working tree with uncommitted
+changes `8.0.2-tiger.1+g83f9abe9477a.dirty.t<tree>`, `<tree>` the first twelve
+digits of the Git tree of exactly that content (`TigerOcct.psm1`,
+`Get-TigerOcctWorkingTree`: the index's copy with every change added, never
+the repository's own index), so a development package can never pass for a
+release and two different working trees never share a version. The same
+content committed names the same tree.
 
 **API and ABI.** TigerOCCT keeps OCCT's own conventions: the
 `OCC_VERSION_*` macros in `Standard_Version.hxx`, the CMake package version
@@ -141,8 +146,9 @@ TigerOCCT follows TigerAiCore's release model (TigerAiCore
   modified file that lacks such a notice.
 - **Development packages are never releases.** Only the release action on
   `main` can build the release version: elsewhere a build carries
-  `+g<commit>` (`.dirty` for a modified tree), its record says `release:
-  false`, and its notice says it is a development build that is not to be
+  `+g<commit>` (`.dirty.t<tree>` for a modified tree), its record says
+  `release: false`, and its notice says it is a development build, not a
+  release - and for a modified tree, a local test build never to be
   distributed. The record job refuses any package that is not a clean release
   build of the commit.
 - **Validation** of the draft, before publication:
@@ -155,10 +161,11 @@ TigerOCCT follows TigerAiCore's release model (TigerAiCore
   3. `Invoke-TigerOcctLinuxLab.ps1 -TestPackageDirectory <set>` for Linux: the
      same test in TigerLinuxLab with the scripts of the set's own source
      archive, building nothing;
-  4. Tiger3dForge's integration check against the Windows package and, in
-     TigerLinuxLab, the Linux package (Tiger3dForge
-     `tools/Provision-TigerOcct.ps1`; `tests/lab/linux/Invoke-LinuxBuild.ps1
-     -TigerOcctPackage <set>`).
+  4. Tiger3dForge's acceptance of the release's revision - which normally
+     already happened on `dev`, since release readiness is established there
+     ([README](README.md#relationship-to-tiger3dforge)) - and, for the draft's
+     own binaries, Tiger3dForge's `tools/Provision-TigerOcct.ps1 -PackagePath
+     <set's Windows package>` and a Tiger3dForge build and test against it.
 - **Rehearsal.** Before the first release the tooling is proved locally on a
   development candidate: one exported source archive, the Windows package
   built from it under the CPU limit (`Build-ReleasePackage.ps1 -Rehearsal`),

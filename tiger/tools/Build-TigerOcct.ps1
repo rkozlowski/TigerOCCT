@@ -174,7 +174,7 @@ $record = [ordered]@{
     product = 'TigerOCCT'
     version = $buildVersion
     upstream = [ordered]@{ version = $version.Upstream; tag = $version.UpstreamTag; commit = $version.UpstreamCommit }
-    source = [ordered]@{ commit = $state.Commit; branch = $state.Branch; dirty = $state.Dirty }
+    source = [ordered]@{ commit = $state.Commit; branch = $state.Branch; dirty = $state.Dirty; tree = $state.Tree }
     profile = $BuildProfile
     platform = $platform
     builtAtUtc = (Get-Date).ToUniversalTime().ToString('o')

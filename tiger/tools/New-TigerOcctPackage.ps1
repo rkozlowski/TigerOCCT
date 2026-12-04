@@ -20,8 +20,9 @@
     Only the release action (-Release) packages the release version. Every other package is a
     development build: its version carries "+g<commit>" (and ".dirty" for a modified working tree),
     its record says "release": false, and its notice says it is not a release. A dirty package's
-    source archive is the working tree it was built from (Export-TigerOcctSource.ps1), marked
-    dirty; such a package is for local testing only and is never distributed.
+    version also names its working tree ("+g<commit>.dirty.t<tree>"), and its source archive is that
+    working tree (Export-TigerOcctSource.ps1), marked dirty; such a package is for local testing only
+    and is never distributed, so it replaces the earlier working-tree packages in <work>/packages.
 #>
 [CmdletBinding()]
 param(
@@ -104,7 +105,7 @@ Modification notice
 TigerOCCT was modified from the official OCCT release $($upstream.UpstreamTag)
 (commit $($upstream.UpstreamCommit)). Every modification is a commit in the
 TigerOCCT repository after that upstream commit; this package was built from
-TigerOCCT commit $commit$(if ($state.Dirty) { ' with uncommitted local changes' }).
+TigerOCCT commit $commit$(if ($state.Dirty) { " with uncommitted local changes`n(the working tree $($state.Tree))" }).
 `git log $($upstream.UpstreamCommit)..$commit` lists the modifications, each
 modified OCCT source file carries a dated "Modified by TigerOCCT" notice, and
 tiger/docs/changes.md in the source describes every change.
@@ -186,7 +187,7 @@ $record = [ordered]@{
     releaseRun = if ($run) { $run.Url } else { $null }
     platform = $platform
     upstream = [ordered]@{ project = 'Open CASCADE Technology'; version = $upstream.Upstream; tag = $upstream.UpstreamTag; commit = $upstream.UpstreamCommit }
-    source = [ordered]@{ repository = 'https://github.com/rkozlowski/TigerOCCT'; commit = $commit; dirty = $state.Dirty; archive = $sourceArchiveName; archiveSha256 = Get-TigerOcctSha256 $sourceArchive }
+    source = [ordered]@{ repository = 'https://github.com/rkozlowski/TigerOCCT'; commit = $commit; dirty = $state.Dirty; tree = $state.Tree; archive = $sourceArchiveName; archiveSha256 = Get-TigerOcctSha256 $sourceArchive }
     license = 'LGPL-2.1-only WITH OCCT-exception-1.0'
     packagedAtUtc = (Get-Date).ToUniversalTime().ToString('o')
     build = [ordered]@{ builtAtUtc = $build.builtAtUtc; options = $build.options; toolchain = $build.toolchain; host = $build.host; dependencies = $build.dependencies; compilerWarnings = $build.compilerWarnings }
@@ -209,6 +210,11 @@ if ($IsWindows) {
 # SHA256SUMS.txt covers every archive in the version folder (both platforms once both are packaged).
 $sums = Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Name -match '\.(zip|tar\.gz)$' } | Sort-Object Name | ForEach-Object { "$(Get-TigerOcctSha256 $_.FullName)  $($_.Name)" }
 Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Value $sums -Encoding ascii
+# A working-tree package is a local test build: the earlier ones are superseded by it, never kept.
+if ($state.Dirty) {
+    Get-ChildItem -LiteralPath (Join-Path $work 'packages') -Directory | Where-Object { $_.Name -like '*.dirty*' -and $_.Name -cne $version } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+}
 Write-Host "PASS  $archive ($([math]::Round((Get-Item $archive).Length / 1MB, 1)) MB, $(@($files).Count) files, toolkits: $($record.toolkits -join ' '))"
 Write-Host "      $sourceArchive"
 # The exit code is this script's own, never that of the last native command it ran (Git outside a

@@ -41,22 +41,58 @@ function Get-TigerOcctVersion {
     }
 }
 
-function Get-TigerOcctSourceState {
+function Get-TigerOcctWorkingTree {
+    # The Git tree of exactly what is on disk - tracked files as modified and untracked files Git does
+    # not ignore - written through a temporary copy of the index, so the real index and working tree
+    # are untouched (only the objects of changed files are added to the object store). Two working
+    # trees with the same content have the same tree, and a commit of that content names it too.
     $root = $script:RepositoryRoot
-    $commit = (git -C $root rev-parse HEAD 2>$null)
-    if ($LASTEXITCODE -ne 0 -or -not $commit) {
+    $scratch = Join-Path ([IO.Path]::GetTempPath()) ("tigerocct-tree-" + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Path $scratch
+    $saved = $env:GIT_INDEX_FILE
+    try {
+        $index = Join-Path $scratch 'index'
+        Copy-Item -LiteralPath (git -C $root rev-parse --path-format=absolute --git-path index) -Destination $index
+        $env:GIT_INDEX_FILE = $index
+        git -C $root add -A 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'Staging the working tree into the temporary index failed.' }
+        $tree = (git -C $root write-tree)
+        if ($LASTEXITCODE -ne 0 -or -not $tree) { throw 'Writing the working tree failed.' }
+        $tree.Trim()
+    } finally {
+        $env:GIT_INDEX_FILE = $saved
+        Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-TigerOcctSourceState {
+    # Commit: the commit checked out (or exported). Dirty: whether the tree differs from it. Tree: the
+    # Git tree of the source's exact content - the commit's tree when clean, the working tree's
+    # otherwise (Get-TigerOcctWorkingTree) - so a build or package of a modified tree is identified by
+    # what it was built from, not only by the commit it started from.
+    $root = $script:RepositoryRoot
+    # Only this tree's own repository counts: an extracted source archive inside another project's
+    # checkout (a consumer's work folder) would otherwise report that project's commit.
+    $top = (git -C $root rev-parse --show-toplevel 2>$null)
+    $own = $LASTEXITCODE -eq 0 -and $top -and [IO.Path]::GetFullPath($top.Trim()).TrimEnd('\', '/') -eq $root.TrimEnd('\', '/')
+    $commit = if ($own) { (git -C $root rev-parse HEAD 2>$null) } else { $null }
+    if (-not $own -or -not $commit) {
         # A source tree without Git (a TigerOCCT source archive) records the commit it was exported from.
         $file = Join-Path $root 'SOURCE_COMMIT'
-        # Its first line is the commit; a second line "dirty" marks a working tree with uncommitted changes.
+        # Its first line is the commit; a line "dirty" marks a working tree with uncommitted changes,
+        # and a line "tree <id>" names the exported tree.
         if (Test-Path -LiteralPath $file) {
             $lines = @(Get-Content -LiteralPath $file | ForEach-Object Trim | Where-Object { $_ })
-            return [pscustomobject]@{ Commit = $lines[0]; Dirty = ($lines -contains 'dirty'); Branch = $null }
+            $tree = @($lines | Where-Object { $_ -match '^tree [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(5) }) | Select-Object -First 1
+            return [pscustomobject]@{ Commit = $lines[0]; Dirty = ($lines -contains 'dirty'); Branch = $null; Tree = $tree }
         }
-        return [pscustomobject]@{ Commit = $null; Dirty = $true; Branch = $null }
+        return [pscustomobject]@{ Commit = $null; Dirty = $true; Branch = $null; Tree = $null }
     }
     $status = git -C $root status --porcelain --untracked-files=normal 2>$null
     $branch = (git -C $root rev-parse --abbrev-ref HEAD 2>$null)
-    [pscustomobject]@{ Commit = $commit.Trim(); Dirty = [bool]$status; Branch = $branch }
+    $dirty = [bool]$status
+    $tree = if ($dirty) { Get-TigerOcctWorkingTree } else { (git -C $root rev-parse 'HEAD^{tree}').Trim() }
+    [pscustomobject]@{ Commit = $commit.Trim(); Dirty = $dirty; Branch = $branch; Tree = $tree }
 }
 
 function Get-TigerOcctReleaseRun {
@@ -85,8 +121,13 @@ function Get-TigerOcctBuildVersion {
         if ($run.Commit -cne $state.Commit.ToLowerInvariant()) { throw "The release action releases $($run.Commit), but this tree is $($state.Commit)." }
         return $version.Version
     }
+    # A modified tree adds ".dirty" and its own tree, so two different working trees on one commit
+    # never share a version, a build or a package (distribution.md, "Versioning").
     $suffix = if ($state.Commit) { 'g' + $state.Commit.Substring(0, 12) } else { 'gunknown' }
-    if ($state.Dirty) { $suffix += '.dirty' }
+    if ($state.Dirty) {
+        $suffix += '.dirty'
+        if ($state.Tree) { $suffix += '.t' + $state.Tree.Substring(0, 12) }
+    }
     "$($version.Version)+$suffix"
 }
 
@@ -192,4 +233,4 @@ function Invoke-TigerOcctCommand {
     }
 }
 
-Export-ModuleMember -Function Get-TigerOcctRoot, Get-TigerOcctPlatform, Get-TigerOcctWorkRoot, Get-TigerOcctVersion, Get-TigerOcctSourceState, Get-TigerOcctReleaseRun, Get-TigerOcctBuildVersion, Get-TigerOcctTar, Write-TigerOcctJson, Get-TigerOcctSha256, Invoke-TigerOcctProcess, Invoke-TigerOcctCommand
+Export-ModuleMember -Function Get-TigerOcctRoot, Get-TigerOcctPlatform, Get-TigerOcctWorkRoot, Get-TigerOcctVersion, Get-TigerOcctWorkingTree, Get-TigerOcctSourceState, Get-TigerOcctReleaseRun, Get-TigerOcctBuildVersion, Get-TigerOcctTar, Write-TigerOcctJson, Get-TigerOcctSha256, Invoke-TigerOcctProcess, Invoke-TigerOcctCommand

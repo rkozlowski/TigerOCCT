@@ -26,12 +26,40 @@ under `tiger/` and in a few root files.
 ## Relationship to Tiger3dForge
 
 Tiger3dForge, an intent-first, source-driven 3D modelling system, is
-TigerOCCT's first consumer. A TigerOCCT
-package ships the OCCT toolkits Tiger3dForge links (TKFillet, TKPrim, TKOffset,
-TKMesh, TKV3d, TKOpenGl and what they need), built the way Tiger3dForge builds
-OCCT, and Tiger3dForge's example models are part of TigerOCCT's baseline
-measurements. TigerOCCT stays a general OCCT: nothing in it is specific to
-Tiger3dForge, and Tiger3dForge decides on its own when to move to it.
+TigerOCCT's first consumer, and TigerOCCT is its sole geometry kernel. A
+TigerOCCT package ships the OCCT toolkits Tiger3dForge links (TKFillet, TKPrim,
+TKOffset, TKMesh, TKV3d, TKOpenGl and what they need), and Tiger3dForge's
+example models are part of TigerOCCT's baseline measurements. TigerOCCT stays a
+general OCCT: nothing in it is specific to Tiger3dForge.
+
+The Architect settled how the two work together (2026-12-04):
+
+- **Tiger3dForge develops against TigerOCCT's current `dev` code**, built from
+  source. Its `tools/Provision-TigerOcct.ps1` asks this repository for the
+  version of its working tree (`TigerOcct.psm1`), and when that version is not
+  the one installed, builds the `package` profile incrementally
+  (`Build-TigerOcct.ps1`), packages it with its corresponding source
+  (`New-TigerOcctPackage.ps1`) and installs exactly that package. The version
+  names the exact source - the commit, and for uncommitted changes the
+  working tree's Git tree ([distribution.md](distribution.md)) - so a changed
+  kernel is always rebuilt and an unchanged one never is, and every
+  Tiger3dForge artifact names the kernel it carries.
+- **Geometry work crosses both repositories as one loop**: reproduce in
+  Tiger3dForge, find whether the defect is Tiger3dForge's or the kernel's,
+  correct it where it is - here by OCCT's conventions with this repository's
+  own tests - rebuild incrementally, verify in Tiger3dForge, and repeat until
+  Tiger3dForge's acceptance delivers a verified installer. A task that writes
+  both names both in its TigerAiCore `[Repositories: ...]` header.
+- **A TigerOCCT release is not a prerequisite** of Tiger3dForge's development,
+  tests, acceptance or development installers; no release, tag, workflow run
+  or promotion stands between a kernel correction and a Tiger3dForge
+  installer that carries it.
+- **Release readiness is established in Tiger3dForge**: a TigerOCCT revision
+  is ready for release when a Tiger3dForge candidate built on it has passed
+  Tiger3dForge's acceptance (its `docs/development/verification.md` names the
+  kernel of each accepted slice). This repository's own tests - GTest, the
+  Draw tiers - stay required for every change here; they are necessary, not
+  sufficient.
 
 ## Principles
 

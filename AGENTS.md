@@ -695,6 +695,32 @@ TigerGeometry. `tiger/docs/README.md` owns the project's purpose, principles
 and relationship to OCCT and Tiger3dForge; read it before changing the
 project's direction.
 
+### TigerOCCT and Tiger3dForge
+
+Settled by the Architect (2026-12-04); `tiger/docs/README.md` (*Relationship
+to Tiger3dForge*) owns the detail:
+
+- TigerOCCT is Tiger3dForge's sole geometry kernel, and Tiger3dForge
+  development builds against TigerOCCT's current `dev` code - in a task that
+  writes both repositories, this working tree, uncommitted changes included.
+- Cross-repository work is the standard workflow for geometry work: a kernel
+  defect Tiger3dForge meets is reproduced there, corrected here and verified
+  there, in one loop. Writing this repository from such a task needs it named
+  in the task's `[Repositories: ...]` header; nothing else authorizes it.
+- TigerOCCT releases are not prerequisites for Tiger3dForge's development,
+  tests, acceptance or development installers.
+- A TigerOCCT revision's release readiness is established by its integration
+  and acceptance in Tiger3dForge, not by this repository's standalone tests
+  alone, which remain required for every change here.
+- Tiger3dForge consumes this repository only through `tiger/tools`
+  (`TigerOcct.psm1`'s version, `Build-TigerOcct.ps1 -BuildProfile package`,
+  `New-TigerOcctPackage.ps1`, `Export-TigerOcctSource.ps1`); keep their
+  interfaces and the package record's fields compatible, or change both
+  repositories in one authorized task.
+- Commit a finished, green kernel change to `dev` before Tiger3dForge's
+  acceptance runs on it, so the installer it delivers names a committed
+  revision.
+
 ### Two rule sets, two scopes
 
 - **TigerAiCore governs how work is done**: authorization, roles, commit and

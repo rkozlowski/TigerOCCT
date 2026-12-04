@@ -8,9 +8,10 @@
 .DESCRIPTION
     A clean working tree exports HEAD. A modified one exports exactly what is on disk - tracked files
     as modified and untracked files Git does not ignore - through a temporary index, so the real index
-    and working tree are untouched. Either way the archive's root folder is
-    TigerOCCT-<version>-source and holds SOURCE_COMMIT: the commit, and "dirty" on a second line for a
-    working-tree snapshot (Get-TigerOcctSourceState reads it where there is no Git).
+    and working tree are untouched (Get-TigerOcctWorkingTree). Either way the archive's root folder is
+    TigerOCCT-<version>-source and holds SOURCE_COMMIT: the commit, "dirty" for a working-tree
+    snapshot, and "tree <id>", the Git tree of the exported content (Get-TigerOcctSourceState reads it
+    where there is no Git).
 #>
 [CmdletBinding()]
 param(
@@ -31,22 +32,13 @@ $scratch = Join-Path ([IO.Path]::GetTempPath()) ("tigerocct-export-" + [guid]::N
 $null = New-Item -ItemType Directory -Path $scratch
 try {
     $marker = Join-Path $scratch 'SOURCE_COMMIT'
-    $treeish = $state.Commit
-    if ($state.Dirty) {
-        $index = Join-Path $scratch 'index'
-        Copy-Item -LiteralPath (git -C $root rev-parse --path-format=absolute --git-path index) -Destination $index
-        $saved = $env:GIT_INDEX_FILE
-        try {
-            $env:GIT_INDEX_FILE = $index
-            git -C $root add -A
-            if ($LASTEXITCODE -ne 0) { throw 'Staging the working tree into the temporary index failed.' }
-            $treeish = (git -C $root write-tree).Trim()
-            if ($LASTEXITCODE -ne 0) { throw 'Writing the working tree failed.' }
-        } finally { $env:GIT_INDEX_FILE = $saved }
-        [IO.File]::WriteAllText($marker, "$($state.Commit)`ndirty`n")
-    } else {
-        [IO.File]::WriteAllText($marker, "$($state.Commit)`n")
-    }
+    # A clean tree is archived as its commit (the commit's time on every file, so the archive is
+    # reproducible); a modified one as its working tree.
+    $treeish = if ($state.Dirty) { $state.Tree } else { $state.Commit }
+    $lines = @($state.Commit)
+    if ($state.Dirty) { $lines += 'dirty' }
+    $lines += "tree $($state.Tree)"
+    [IO.File]::WriteAllText($marker, (($lines -join "`n") + "`n"))
     # core.autocrlf=false: the archive holds the repository's bytes, as .gitattributes defines them,
     # whichever platform exports it (a Windows checkout's line-ending conversion is not the source).
     git -C $root -c core.autocrlf=false archive --format=tar.gz --prefix="TigerOCCT-$Version-source/" --add-file=$marker -o $Destination $treeish
@@ -54,7 +46,7 @@ try {
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
-Write-Host "source  $Destination  ($(if ($state.Dirty) { "working tree on $($state.Commit), dirty" } else { $state.Commit }))"
+Write-Host "source  $Destination  ($(if ($state.Dirty) { "working tree on $($state.Commit), dirty, tree $($state.Tree)" } else { $state.Commit }))"
 # The exit code is this script's own, never that of the last native command it ran (Git outside a
 # checkout fails before the tree's SOURCE_COMMIT is read).
 exit 0

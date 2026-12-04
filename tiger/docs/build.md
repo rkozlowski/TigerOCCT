@@ -59,7 +59,8 @@ pwsh -File tiger/tools/Build-TigerOcct.ps1 -BuildProfile verification
 
 Both build shared libraries in Release, C++20, with exceptions enabled
 (`BUILD_RELEASE_DISABLE_EXCEPTIONS=OFF`), the Unix install layout and no
-CMake package registry entry - the options Tiger3dForge builds OCCT with. On
+CMake package registry entry - the `package` profile is the kernel Tiger3dForge
+builds and ships ([README](README.md#relationship-to-tiger3dforge)). On
 Windows the generator is Visual Studio 2026 (`v145`, x64); on Linux Ninja with
 the system compiler, `CMAKE_INSTALL_RPATH=$ORIGIN`, and `USE_XLIB=OFF` for the
 package (TKOpenGl over EGL, as Tiger3dForge uses it) or `ON` for verification
@@ -162,6 +163,19 @@ the licence and notice files, then builds and runs
 expected results - against the extracted package alone, through
 `find_package(OpenCASCADE CONFIG)`.
 
+## Consumption by Tiger3dForge
+
+Tiger3dForge builds its kernel from this working tree with its own
+`tools/Provision-TigerOcct.ps1`, which calls `Get-TigerOcctBuildVersion`
+(`TigerOcct.psm1`), `Build-TigerOcct.ps1 -BuildProfile package` and
+`New-TigerOcctPackage.ps1` here, under this repository's CPU limit, and installs
+the package from `work/packages/<version>/`. A package already made of the
+current version is reused; otherwise the build is incremental, so a corrected
+toolkit costs its own recompilation. The version of a working tree with
+uncommitted changes names that tree (`+g<commit>.dirty.t<tree>`;
+[distribution.md](distribution.md)): each different tree gets its own package
+folder, and packaging a new one removes the other `*.dirty*` folders.
+
 ## Tiger3dForge workload
 
 ```powershell
@@ -169,8 +183,10 @@ pwsh -File tiger/tools/Measure-Tiger3dForgeWorkload.ps1 -Tiger3dForgeRoot <Tiger
 ```
 
 Copies the Tiger3dForge application its own build staged (`dist/bin`) and its
-example models into `work/workload/<run>`, once as staged and once with every
-OCCT library replaced by the TigerOCCT package's, runs `tiger-3d check` on
+example models into `work/workload/<run>`, once as staged - with the kernel
+Tiger3dForge's last staged build carries - and once with every kernel library
+replaced by the given TigerOCCT package's (`-PackageDir`, or the current
+version's), runs `tiger-3d check` on
 every model in both, and compares outcomes and median times in
 `workload.json`. It only reads the Tiger3dForge checkout; its models are never
 committed here. `-Resummarize work/workload/<run>` rebuilds `workload.json`

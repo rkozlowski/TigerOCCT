@@ -93,7 +93,7 @@ try {
         $state = Get-TigerOcctSourceState
         if (-not $state.Dirty) { Assert-Throws { Get-TigerOcctBuildVersion -Release } 'releases a{40}, but this tree is' }
         foreach ($name in 'GITHUB_ACTIONS', 'GITHUB_WORKFLOW', 'GITHUB_REF', 'GITHUB_SHA', 'GITHUB_SERVER_URL', 'GITHUB_REPOSITORY', 'GITHUB_RUN_ID') { [Environment]::SetEnvironmentVariable($name, $null) }
-        Assert-True ((Get-TigerOcctBuildVersion) -cmatch '^\d+\.\d+\.\d+-tiger\.\d+\+g[0-9a-f]{12}(\.dirty)?$') 'a development build carries +g<commit>'
+        Assert-True ((Get-TigerOcctBuildVersion) -cmatch '^\d+\.\d+\.\d+-tiger\.\d+\+g[0-9a-f]{12}(\.dirty\.t[0-9a-f]{12})?$') 'a development build carries +g<commit>, and .dirty.t<tree> for a modified working tree'
     }
 
     Test-Case 'record: written over the closed set and proved' {
