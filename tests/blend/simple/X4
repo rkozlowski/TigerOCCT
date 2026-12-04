@@ -1,4 +1,8 @@
-#puts "TODO #OCC26740 ALL: Faulty shapes in variables faulty_1 to faulty_2"
+# Modified by TigerOCCT on 2026-12-04: a known defect (tiger/docs/changes.md, "Same parameter"). 8.0.2's
+# fillet passed checkshape with edges whose 2d/3d deviation exceeds their tolerance (checkshape
+# -exact: BRepCheck_InvalidCurveOnSurface); with tolerances that cover the deviation, a wire of
+# the result crosses itself (BRepCheck_SelfIntersectingWire).
+puts "TODO OCC26740 ALL: Faulty shapes in variables faulty_1 to faulty_2"
 
 ## ===========================================
 ## Grid    : CCV001

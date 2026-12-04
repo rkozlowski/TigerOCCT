@@ -4,5 +4,8 @@ offset es_bspline_3d_p_nr_of es_bspline_3d_p_nr 1
 offset es_bspline_3d_p_nr_of_of es_bspline_3d_p_nr_of 1
 mkface result es_bspline_3d_p_nr_of_of 0 1 0 3
 set MaxFTol 9.9999999999999995e-08
-set MaxETol 3.2685874571489216e-007
-set MaxVTol 3.2685874571489216e-007
+# Modified by TigerOCCT on 2026-12-04: the edge and vertex references are the tolerances that cover
+# the 2d/3d deviation; 8.0.2 recorded 3.2685874571489216e-007, under the deviation of two of the
+# edge representations (tiger/docs/changes.md, "Same parameter").
+set MaxETol 4.5632825472336437e-07
+set MaxVTol 4.5632825472336447e-07

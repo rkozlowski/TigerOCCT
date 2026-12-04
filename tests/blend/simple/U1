@@ -1,5 +1,6 @@
-puts "TODO OCC22817 All:Faulty shapes in variables faulty_1 to faulty_2 "
-
+# Modified by TigerOCCT on 2026-12-04: TODO OCC22817 removed (tiger/docs/changes.md, "Same parameter").
+# The fillet's 2d curves depart from their 3d curves by 3.1e-6 mm; 8.0.2 recorded 1.0e-7, and the
+# shape was faulty. The reached tolerance now covers the deviation, and the result is valid.
 #box b -15 -15 -15 15 30 30
 #beziercurve w 4 0 0 0 10 0 0 10 10 0 20 10 0
 #mkedge w w
