@@ -136,6 +136,14 @@ try {
     Invoke-Step 'build' (@('--build', $build, '--config', 'Release', '--parallel', "$Jobs") + $native)
     if (Test-Path -LiteralPath $install) { Remove-Item -LiteralPath $install -Recurse -Force }
     Invoke-Step 'install' @('--install', $build, '--config', 'Release')
+    # OCCT's install rules install OpenCascadeGTest but not the shared Google Test libraries it loads
+    # on Windows; without them the installed runner cannot start (STATUS_DLL_NOT_FOUND).
+    $gtestExe = Join-Path $install 'bin/OpenCascadeGTest.exe'
+    if ($IsWindows -and (Test-Path -LiteralPath $gtestExe)) {
+        $gtestLibraries = @(Get-ChildItem -LiteralPath $build -Recurse -File -Include 'gtest.dll', 'gtest_main.dll' | Where-Object { $_.DirectoryName -like '*[\/]bin' } | Sort-Object Name -Unique)
+        if ($gtestLibraries.Count -ne 2) { throw "Expected gtest.dll and gtest_main.dll in $build, found $($gtestLibraries.Count)." }
+        Copy-Item -LiteralPath $gtestLibraries.FullName -Destination (Split-Path $gtestExe -Parent)
+    }
 } catch {
     $failed = $_.Exception.Message
 }
