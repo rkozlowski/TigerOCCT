@@ -111,7 +111,11 @@ upstream's favour unless TigerOCCT changed the code since.
   contain those workflow files; none of them runs, because the fork has never
   enabled its workflows (GitHub does not run a fork's workflows, schedules
   included, until the owner enables them in the Actions tab), and none must be
-  enabled.
+  enabled. TigerOCCT's one workflow is its release action,
+  `.github/workflows/release.yml`, started only by hand (`distribution.md`,
+  *Releases*). Actions are enabled for it only **after** `dev` is promoted to
+  `main`: until then `main` carries upstream's workflows, and a schedule runs
+  from the default branch.
 - **Upstream publishing.** Nothing TigerOCCT does publishes to upstream:
   `upstream` is fetch-only, TigerOCCT opens no pull requests or issues
   upstream, and diagnostic material stays here.

@@ -13,7 +13,10 @@
 [CmdletBinding()]
 param(
     [string] $WorkRoot,
-    [string] $Version
+    [string] $Version,
+    # The folder holding the package, SHA256SUMS.txt and the source archive: by default the one
+    # New-TigerOcctPackage.ps1 writes; release validation passes the retrieved release set's.
+    [string] $PackageDirectory
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -23,7 +26,7 @@ $root = Get-TigerOcctRoot
 $work = Get-TigerOcctWorkRoot $WorkRoot
 $platform = Get-TigerOcctPlatform
 if (-not $Version) { $Version = Get-TigerOcctBuildVersion }
-$out = Join-Path $work "packages/$Version"
+$out = if ($PackageDirectory) { (Resolve-Path -LiteralPath $PackageDirectory).Path } else { Join-Path $work "packages/$Version" }
 $baseName = "TigerOCCT-$Version-$platform"
 $archive = Join-Path $out $(if ($IsWindows) { "$baseName.zip" } else { "$baseName.tar.gz" })
 if (-not (Test-Path -LiteralPath $archive)) { throw "$archive is missing: run New-TigerOcctPackage.ps1 first." }

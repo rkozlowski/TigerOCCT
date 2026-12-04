@@ -28,7 +28,14 @@ param(
     [string] $WorkRoot,
     [string] $Name,
     [ValidateRange(30, 1440)] [int] $TimeoutMinutes = 480,
-    [string] $LabRoot
+    [string] $LabRoot,
+    # A source archive already exported (Export-TigerOcctSource.ps1), built instead of exporting this
+    # tree again: a release rehearsal builds both platforms from the same archive bytes.
+    [string] $SourceArchive,
+    # Release validation: tests the Linux package in this folder (a retrieved release set: the
+    # package, SHA256SUMS.txt, its record and source archive) with Test-TigerOcctPackage.ps1 from
+    # that source archive, and builds nothing.
+    [string] $TestPackageDirectory
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -51,8 +58,27 @@ if (Test-Path -LiteralPath $out) { throw "$out exists; choose another -Name." }
 $upload = Join-Path $out 'upload'
 $null = New-Item -ItemType Directory -Force -Path $upload
 
-$version = Get-TigerOcctBuildVersion
-& (Join-Path $PSScriptRoot 'Export-TigerOcctSource.ps1') -Destination (Join-Path $upload 'source.tar.gz') -Version $version
+$mode = 'build'
+if ($TestPackageDirectory) {
+    $mode = 'test-package'
+    $package = @(Get-ChildItem -LiteralPath $TestPackageDirectory -Filter 'TigerOCCT-*-linux-x64.tar.gz')
+    if ($package.Count -ne 1 -or $package[0].Name -notmatch '^TigerOCCT-(.+)-linux-x64\.tar\.gz$') { throw "$TestPackageDirectory holds no single Linux package." }
+    $version = $Matches[1]
+    $source = Join-Path $TestPackageDirectory "TigerOCCT-$version-source.tar.gz"
+    Copy-Item -LiteralPath $source -Destination (Join-Path $upload 'source.tar.gz')
+    foreach ($name in $package[0].Name, 'SHA256SUMS.txt', 'tigerocct-package-linux-x64.json', "TigerOCCT-$version-source.tar.gz") {
+        Copy-Item -LiteralPath (Join-Path $TestPackageDirectory $name) -Destination $upload
+    }
+} elseif ($SourceArchive) {
+    # The version is the archive's: its root folder is TigerOCCT-<version>-source.
+    $first = (& (Get-TigerOcctTar) -tzf $SourceArchive | Select-Object -First 1)
+    if ($first -notmatch '^TigerOCCT-(.+)-source/') { throw "$SourceArchive is not a TigerOCCT source archive." }
+    $version = $Matches[1]
+    Copy-Item -LiteralPath $SourceArchive -Destination (Join-Path $upload 'source.tar.gz')
+} else {
+    $version = Get-TigerOcctBuildVersion
+    & (Join-Path $PSScriptRoot 'Export-TigerOcctSource.ps1') -Destination (Join-Path $upload 'source.tar.gz') -Version $version
+}
 $manifest = Get-Content -LiteralPath (Join-Path (Get-TigerOcctRoot) 'tiger/dependencies.json') -Raw | ConvertFrom-Json
 foreach ($dep in $manifest.dependencies | Where-Object { 'linux' -in $_.platforms }) {
     if (-not $Verification -and $dep.id -ne 'occt-dataset') { continue }
@@ -65,6 +91,7 @@ $env:TIGEROCCT_LAB_UPLOAD = $upload
 $env:TIGEROCCT_LAB_VERIFICATION = if ($Verification) { '1' } else { '0' }
 $env:TIGEROCCT_LAB_DRAW_TIER = $DrawTier
 $env:TIGEROCCT_LAB_VERSION = $version
+$env:TIGEROCCT_LAB_MODE = $mode
 $resultPath = Join-Path $out 'lab-result.json'
 $arguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', (Join-Path $labRoot 'Invoke-TigerLinuxLabJob.ps1'),
     '-Baseline', 'TigerLinuxLab-Ubuntu26-Gui', '-User', 'developer', '-Name', "tigerocct-$Name",

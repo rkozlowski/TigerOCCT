@@ -17,8 +17,11 @@
       configuration, toolchain, dependencies, every file with its SHA-256);
     - SHA256SUMS.txt: one line per archive, in sha256sum format.
 
-    A package built from a modified working tree carries the ".dirty" version and its source
-    archive is HEAD, not the working tree: such a package is for local testing only.
+    Only the release action (-Release) packages the release version. Every other package is a
+    development build: its version carries "+g<commit>" (and ".dirty" for a modified working tree),
+    its record says "release": false, and its notice says it is not a release. A dirty package's
+    source archive is the working tree it was built from (Export-TigerOcctSource.ps1), marked
+    dirty; such a package is for local testing only and is never distributed.
 #>
 [CmdletBinding()]
 param(
@@ -70,9 +73,24 @@ Copy-Item -LiteralPath (Join-Path $root 'LICENSE_LGPL_21.txt'), (Join-Path $root
 $sourceArchiveName = "TigerOCCT-$version-source.tar.gz"
 $commit = $state.Commit
 $title = "TigerOCCT $version"
+$run = if ($Release) { Get-TigerOcctReleaseRun } else { $null }
+$status = if ($Release) {
+    "This is the TigerOCCT $version release, built by the release action`n($($run.Url))."
+} elseif ($state.Dirty) {
+    "This is a development build, not a TigerOCCT release: a local test build of a`nworking tree with uncommitted changes, never to be distributed."
+} else {
+    "This is a development build, not a TigerOCCT release."
+}
+$sourceLocation = if ($state.Dirty) {
+    "The complete corresponding source of these binaries is $sourceArchiveName,`nthe working tree they were built from (TigerOCCT commit $commit with`nuncommitted changes, which the repository does not hold)."
+} else {
+    "The complete corresponding source of these binaries is $sourceArchiveName,`ndistributed alongside this package, and the TigerOCCT repository at`nhttps://github.com/rkozlowski/TigerOCCT, commit $commit."
+}
 $notice = @"
 $title
 $('=' * $title.Length)
+
+$status
 
 This package is TigerOCCT, a modified version of Open CASCADE Technology (OCCT)
 $($upstream.Upstream). Open Cascade Technology is Copyright (c) OPEN CASCADE SAS, Matra
@@ -86,15 +104,14 @@ Modification notice
 TigerOCCT was modified from the official OCCT release $($upstream.UpstreamTag)
 (commit $($upstream.UpstreamCommit)). Every modification is a commit in the
 TigerOCCT repository after that upstream commit; this package was built from
-TigerOCCT commit $commit$(if ($state.Dirty) { ' with uncommitted local changes (a local test build, not for distribution)' }).
-`git log $($upstream.UpstreamCommit)..$commit` lists the modifications, and
-tiger/docs in the source describes TigerOCCT.
+TigerOCCT commit $commit$(if ($state.Dirty) { ' with uncommitted local changes' }).
+`git log $($upstream.UpstreamCommit)..$commit` lists the modifications, each
+modified OCCT source file carries a dated "Modified by TigerOCCT" notice, and
+tiger/docs/changes.md in the source describes every change.
 
 Corresponding source
 --------------------
-The complete corresponding source of these binaries is $sourceArchiveName,
-distributed alongside this package, and the TigerOCCT repository at
-https://github.com/rkozlowski/TigerOCCT, commit $commit.
+$sourceLocation
 tiger/docs/build.md in it describes how to rebuild these libraries exactly.
 
 Relinking and replacement
@@ -166,6 +183,7 @@ $record = [ordered]@{
     product = 'TigerOCCT'
     version = $version
     release = [bool]$Release
+    releaseRun = if ($run) { $run.Url } else { $null }
     platform = $platform
     upstream = [ordered]@{ project = 'Open CASCADE Technology'; version = $upstream.Upstream; tag = $upstream.UpstreamTag; commit = $upstream.UpstreamCommit }
     source = [ordered]@{ repository = 'https://github.com/rkozlowski/TigerOCCT'; commit = $commit; dirty = $state.Dirty; archive = $sourceArchiveName; archiveSha256 = Get-TigerOcctSha256 $sourceArchive }

@@ -1,0 +1,207 @@
+name: Release TigerOCCT
+run-name: Release TigerOCCT ${{ inputs.version }}
+
+# The one release action (tiger/docs/distribution.md, "Releases"). Started by
+# hand on main for the version the release commit records in tiger/Version.toml;
+# it builds that commit's release set once, records it, tags the commit and
+# creates the draft GitHub Release carrying the set. It publishes nothing.
+# Every decision is a tiger/release script a maintainer can run locally; this
+# file only orders them and moves files between jobs. Its mechanics are those
+# of TigerSetup's release workflow, which has run successfully.
+#
+# The version reaches the scripts through RELEASE_VERSION, never through
+# expression interpolation into a shell. Its default is the release commit's
+# version, so the form opens prefilled with it; the prerequisites gate refuses a
+# commit whose default and tiger/Version.toml disagree.
+#
+# The binaries are built from the source archive the source job exports from
+# the release commit, extracted, and from nothing else: the release set's
+# SourcePackage is by construction the corresponding source of its packages.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The <upstream>-tiger.<revision> version the release commit records in tiger/Version.toml
+        required: true
+        default: '8.0.2-tiger.1'
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+
+concurrency:
+  group: release-tigerocct-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  # Only what the authoritative build needs to start safely. The verification
+  # gates and the release acceptance ran before the promotion and are not
+  # repeated here. The first check is the ref: a run started on dev, another
+  # branch or a tag fails here, before anything is built; the release
+  # environment's main-only branch policy is the other, independent safeguard.
+  prerequisites:
+    name: Ref main, version, notes, licence, notices, commit on main, tag free
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Prove the commit may be released as this version
+        shell: pwsh
+        run: ./tiger/release/Assert-ReleaseCommitReady.ps1 -Version $env:RELEASE_VERSION -CommitSha $env:GITHUB_SHA
+
+  source:
+    name: Export the corresponding source of the commit
+    needs: prerequisites
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Export the source archive
+        shell: pwsh
+        run: |
+          ./tiger/tools/Export-TigerOcctSource.ps1 -Destination "artifacts/source/TigerOCCT-$env:RELEASE_VERSION-source.tar.gz" -Version $env:RELEASE_VERSION
+          exit $LASTEXITCODE
+
+      - name: Hand the source to the build jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: TigerOCCT-source-${{ inputs.version }}-${{ github.sha }}
+          path: artifacts/source/
+          if-no-files-found: error
+          retention-days: 30
+
+  build:
+    name: Build the ${{ matrix.platform }} package from the source archive
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x64
+            runner: windows-2025
+          - platform: linux-x64
+            runner: ubuntu-26.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    steps:
+      - name: Receive the source archive
+        uses: actions/download-artifact@v7
+        with:
+          name: TigerOCCT-source-${{ inputs.version }}-${{ github.sha }}
+          path: ${{ runner.temp }}/source
+
+      # The package profile's system headers on Linux: EGL and OpenGL for TKOpenGl.
+      - name: Install the Linux build prerequisites
+        if: matrix.platform == 'linux-x64'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libegl-dev libgl-dev
+
+      - name: Build, package and verify from the extracted source
+        shell: pwsh
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "source/TigerOCCT-$env:RELEASE_VERSION-source.tar.gz"
+          # Windows' own tar: Git for Windows' tar reads "D:\..." as a remote host.
+          $tar = if ($IsWindows) { Join-Path $env:SystemRoot 'System32/tar.exe' } else { 'tar' }
+          & $tar -xzf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tree = Join-Path $env:RUNNER_TEMP "TigerOCCT-$env:RELEASE_VERSION-source"
+          # Seconds, before the build's hour: the runner has the toolchain the build needs.
+          & (Join-Path $tree 'tiger/release/Test-ReleaseRunner.ps1')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $tree 'tiger/release/Build-ReleasePackage.ps1') -SourceArchive $archive -Version $env:RELEASE_VERSION -CommitSha $env:GITHUB_SHA -OutputDirectory (Join-Path $env:GITHUB_WORKSPACE "artifacts/package-$env:PLATFORM") -WorkRoot (Join-Path $env:RUNNER_TEMP 'work')
+          exit $LASTEXITCODE
+
+      - name: Hand the package to the record job
+        uses: actions/upload-artifact@v7
+        with:
+          name: TigerOCCT-package-${{ matrix.platform }}-${{ inputs.version }}-${{ github.sha }}
+          path: artifacts/package-${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  record:
+    name: Assemble and record the release set
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      record_sha256: ${{ steps.record.outputs.record_sha256 }}
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Receive the source and the packages
+        uses: actions/download-artifact@v7
+        with:
+          pattern: TigerOCCT-*-${{ inputs.version }}-${{ github.sha }}
+          path: ${{ runner.temp }}/jobs
+
+      - name: Assemble, prove and record the set
+        id: record
+        shell: pwsh
+        run: |
+          $jobs = Join-Path $env:RUNNER_TEMP 'jobs'
+          ./tiger/release/New-ReleaseSet.ps1 -Version $env:RELEASE_VERSION -CommitSha $env:GITHUB_SHA `
+            -SourceArchive (Join-Path $jobs "TigerOCCT-source-$env:RELEASE_VERSION-$env:GITHUB_SHA/TigerOCCT-$env:RELEASE_VERSION-source.tar.gz") `
+            -PackageDirectory (Join-Path $jobs "TigerOCCT-package-windows-x64-$env:RELEASE_VERSION-$env:GITHUB_SHA"), (Join-Path $jobs "TigerOCCT-package-linux-x64-$env:RELEASE_VERSION-$env:GITHUB_SHA") `
+            -OutputDirectory artifacts/release
+          exit $LASTEXITCODE
+
+      - name: Hand the set to the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: TigerOCCT-release-${{ inputs.version }}-${{ github.sha }}
+          path: artifacts/release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Tag the commit and create the draft release
+    needs: record
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Receive the set
+        uses: actions/download-artifact@v7
+        with:
+          name: TigerOCCT-release-${{ inputs.version }}-${{ github.sha }}
+          path: artifacts/release
+
+      - name: Tag the commit and create the draft release with the exact set
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORD_SHA256: ${{ needs.record.outputs.record_sha256 }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          ./tiger/release/Publish-DraftRelease.ps1
+          -Version $env:RELEASE_VERSION
+          -ArtifactDirectory artifacts/release
+          -CommitSha $env:GITHUB_SHA
+          -ExpectedRecordSha256 $env:RECORD_SHA256
+          -RunUrl $env:RUN_URL

@@ -40,7 +40,8 @@ if ($apt.Code -ne 0) { Write-Output "FAIL apt-get install ($($apt.Code))"; Write
 
 $null = Invoke-Guest "rm -rf $work && mkdir -p $work/upload"
 foreach ($file in Get-ChildItem -LiteralPath $env:TIGEROCCT_LAB_UPLOAD -File) { Copy-ToGuest $file.FullName "$work/upload/$($file.Name)" }
-$build = Invoke-Guest "bash $work/upload/linux-guest.sh $work '$($env:TIGEROCCT_LAB_VERSION)' $($env:TIGEROCCT_LAB_VERIFICATION) $($env:TIGEROCCT_LAB_DRAW_TIER)"
+$mode = if ($env:TIGEROCCT_LAB_MODE) { $env:TIGEROCCT_LAB_MODE } else { 'build' }
+$build = Invoke-Guest "bash $work/upload/linux-guest.sh $work '$($env:TIGEROCCT_LAB_VERSION)' $($env:TIGEROCCT_LAB_VERIFICATION) $($env:TIGEROCCT_LAB_DRAW_TIER) $mode"
 $build.Output | Set-Content -LiteralPath (Join-Path $out 'summary.txt') -Encoding utf8
 $null = Invoke-Guest "cd $work && tar -czf results.tgz --exclude='*.o' results 2>/dev/null"
 $null = Copy-FromGuest "$work/results.tgz" (Join-Path $out 'results.tgz')

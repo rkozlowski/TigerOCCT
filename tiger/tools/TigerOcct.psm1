@@ -59,19 +59,41 @@ function Get-TigerOcctSourceState {
     [pscustomobject]@{ Commit = $commit.Trim(); Dirty = [bool]$status; Branch = $branch }
 }
 
+function Get-TigerOcctReleaseRun {
+    # The release action's run, when this process runs in it: the workflow 'Release TigerOCCT'
+    # started on main (tiger/docs/distribution.md, "Releases"). $null anywhere else.
+    if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_WORKFLOW -cne 'Release TigerOCCT' -or $env:GITHUB_REF -cne 'refs/heads/main') { return $null }
+    [pscustomobject]@{
+        Url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+        Commit = "$env:GITHUB_SHA".ToLowerInvariant()
+        Attempt = "$env:GITHUB_RUN_ATTEMPT"
+    }
+}
+
 function Get-TigerOcctBuildVersion {
     # The version a build from this tree identifies itself with: the release version only for the
-    # release action's build of a clean tree, otherwise the development form.
+    # release action's build of a clean tree of the commit it releases; every other build - a local
+    # candidate from a clean tree included - carries the development form, so it can never pass for
+    # a release.
     param([switch] $Release)
     $version = Get-TigerOcctVersion
     $state = Get-TigerOcctSourceState
     if ($Release) {
-        if ($state.Dirty -or -not $state.Commit) { throw 'A release build needs a clean Git working tree.' }
+        if ($state.Dirty -or -not $state.Commit) { throw 'A release build needs a clean source tree.' }
+        $run = Get-TigerOcctReleaseRun
+        if (-not $run) { throw "Only the release action builds a release (tiger/docs/distribution.md); a local build is a development build ($($version.Version)+g<commit>)." }
+        if ($run.Commit -cne $state.Commit.ToLowerInvariant()) { throw "The release action releases $($run.Commit), but this tree is $($state.Commit)." }
         return $version.Version
     }
     $suffix = if ($state.Commit) { 'g' + $state.Commit.Substring(0, 12) } else { 'gunknown' }
     if ($state.Dirty) { $suffix += '.dirty' }
     "$($version.Version)+$suffix"
+}
+
+function Get-TigerOcctTar {
+    # Windows' own bsdtar (System32): a Git for Windows tar earlier on PATH reads "C:\..." as a remote
+    # host. Elsewhere the system tar.
+    if ($IsWindows) { Join-Path $env:SystemRoot 'System32/tar.exe' } else { 'tar' }
 }
 
 function Write-TigerOcctJson {
@@ -170,4 +192,4 @@ function Invoke-TigerOcctCommand {
     }
 }
 
-Export-ModuleMember -Function Get-TigerOcctRoot, Get-TigerOcctPlatform, Get-TigerOcctWorkRoot, Get-TigerOcctVersion, Get-TigerOcctSourceState, Get-TigerOcctBuildVersion, Write-TigerOcctJson, Get-TigerOcctSha256, Invoke-TigerOcctProcess, Invoke-TigerOcctCommand
+Export-ModuleMember -Function Get-TigerOcctRoot, Get-TigerOcctPlatform, Get-TigerOcctWorkRoot, Get-TigerOcctVersion, Get-TigerOcctSourceState, Get-TigerOcctReleaseRun, Get-TigerOcctBuildVersion, Get-TigerOcctTar, Write-TigerOcctJson, Get-TigerOcctSha256, Invoke-TigerOcctProcess, Invoke-TigerOcctCommand

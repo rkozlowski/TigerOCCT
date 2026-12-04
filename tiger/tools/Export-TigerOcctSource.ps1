@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
     Writes the TigerOCCT source a build uses as one .tar.gz: the corresponding source of a package,
-    and the source a Lab guest builds.
+    and the source a Lab guest builds. The release action builds from exactly such an archive of the
+    release commit, so the archive is by construction the source of the binaries.
 
 .DESCRIPTION
     A clean working tree exports HEAD. A modified one exports exactly what is on disk - tracked files
@@ -42,11 +43,13 @@ try {
             $treeish = (git -C $root write-tree).Trim()
             if ($LASTEXITCODE -ne 0) { throw 'Writing the working tree failed.' }
         } finally { $env:GIT_INDEX_FILE = $saved }
-        Set-Content -LiteralPath $marker -Value @($state.Commit, 'dirty') -Encoding ascii
+        [IO.File]::WriteAllText($marker, "$($state.Commit)`ndirty`n")
     } else {
-        Set-Content -LiteralPath $marker -Value $state.Commit -Encoding ascii
+        [IO.File]::WriteAllText($marker, "$($state.Commit)`n")
     }
-    git -C $root archive --format=tar.gz --prefix="TigerOCCT-$Version-source/" --add-file=$marker -o $Destination $treeish
+    # core.autocrlf=false: the archive holds the repository's bytes, as .gitattributes defines them,
+    # whichever platform exports it (a Windows checkout's line-ending conversion is not the source).
+    git -C $root -c core.autocrlf=false archive --format=tar.gz --prefix="TigerOCCT-$Version-source/" --add-file=$marker -o $Destination $treeish
     if ($LASTEXITCODE -ne 0) { throw 'git archive failed.' }
 } finally {
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue

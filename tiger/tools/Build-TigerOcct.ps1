@@ -27,7 +27,9 @@ param(
     [string] $WorkRoot,
     [ValidateRange(1, 64)] [int] $Jobs = 0,
     [ValidateRange(10, 1440)] [int] $TimeoutMinutes = 360,
-    [switch] $Clean
+    [switch] $Clean,
+    # The release action's build of the release version (Get-TigerOcctBuildVersion -Release).
+    [switch] $Release
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -43,7 +45,7 @@ $logs = Join-Path $build 'tigerocct-logs'
 if ($Jobs -eq 0) { $Jobs = if ($IsWindows) { 4 } else { [Environment]::ProcessorCount } }
 $version = Get-TigerOcctVersion
 $state = Get-TigerOcctSourceState
-$buildVersion = Get-TigerOcctBuildVersion
+$buildVersion = Get-TigerOcctBuildVersion -Release:$Release
 
 # The toolkits a package ships: Tiger3dForge's closure (tiger/docs/distribution.md, "Package contents").
 $packageToolkits = 'TKFillet TKPrim TKOffset TKMesh TKV3d TKOpenGl'

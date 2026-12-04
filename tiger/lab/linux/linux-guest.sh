@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
 # Builds, packages and tests TigerOCCT in a TigerLinuxLab guest, as developer, with the same
 # tiger/tools scripts Windows uses. Arguments: the work folder, the version the host computed, 1 to
-# build and test the verification profile too, and the Draw tier.
+# build and test the verification profile too, the Draw tier, and the mode: build (the default), or
+# test-package - release validation of an uploaded package with the scripts of its source archive.
 # Everything the host needs back is gathered under <work>/results.
 set -u
 work="$1"
 version="$2"
 verification="$3"
 tier="$4"
+mode="${5:-build}"
 upload="$work/upload"
 src="$work/src"
 results="$work/results"
 export TIGEROCCT_WORK="$work/w"
 mkdir -p "$src" "$results" "$TIGEROCCT_WORK/downloads"
 tar -xzf "$upload/source.tar.gz" -C "$src" --strip-components=1
-for f in "$upload"/*; do
-    case "$f" in *source.tar.gz|*linux-guest.sh) ;; *) cp "$f" "$TIGEROCCT_WORK/downloads/" ;; esac
-done
+release="$TIGEROCCT_WORK/release"
+if [ "$mode" = "test-package" ]; then
+    mkdir -p "$release"
+    for f in "$upload"/*; do
+        case "$f" in */source.tar.gz|*linux-guest.sh) ;; *) cp "$f" "$release/" ;; esac
+    done
+else
+    for f in "$upload"/*; do
+        case "$f" in *source.tar.gz|*linux-guest.sh) ;; *) cp "$f" "$TIGEROCCT_WORK/downloads/" ;; esac
+    done
+fi
 tools="$src/tiger/tools"
 status=0
 
@@ -42,7 +52,9 @@ step() {
     return $code
 }
 
-if step build-package pwsh -NoLogo -NoProfile -File "$tools/Build-TigerOcct.ps1" -BuildProfile package -Jobs 4; then
+if [ "$mode" = "test-package" ]; then
+    step package-test pwsh -NoLogo -NoProfile -File "$tools/Test-TigerOcctPackage.ps1" -PackageDirectory "$release" -Version "$version"
+elif step build-package pwsh -NoLogo -NoProfile -File "$tools/Build-TigerOcct.ps1" -BuildProfile package -Jobs 4; then
     if step package pwsh -NoLogo -NoProfile -File "$tools/New-TigerOcctPackage.ps1" -SourceArchivePath "$upload/source.tar.gz"; then
         step package-test pwsh -NoLogo -NoProfile -File "$tools/Test-TigerOcctPackage.ps1"
     fi
