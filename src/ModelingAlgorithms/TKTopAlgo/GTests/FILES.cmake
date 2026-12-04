@@ -1,4 +1,5 @@
 # Test source files for TKTopAlgo
+# Modified by TigerOCCT on 2026-12-04: adds the same-parameter regression test of tiger/docs/changes.md.
 set(OCCT_TKTopAlgo_GTests_FILES_LOCATION "${CMAKE_CURRENT_LIST_DIR}")
 
 set(OCCT_TKTopAlgo_GTests_FILES
@@ -14,5 +15,6 @@ set(OCCT_TKTopAlgo_GTests_FILES
   Bisector_BisecAna_Test.cxx
   BRepLib_CheckCurveOnSurface_Test.cxx
   BRepLib_MakeWire_Test.cxx
+  BRepLib_SameParameter_Test.cxx
   BRepOffsetAPI_ThruSections_Test.cxx
 )

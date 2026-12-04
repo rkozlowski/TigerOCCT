@@ -14,6 +14,10 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-04: the reached tolerance is also sampled inside the knot spans
+//  of the 2d curve and its largest local maxima are located (ComputeTolReachedOnSpans)
+//  (tiger/docs/changes.md).
+
 #include <Approx_SameParameter.hxx>
 
 #include <Adaptor2d_Curve2d.hxx>
@@ -30,7 +34,11 @@
 #include <GeomAdaptor_Surface.hxx>
 #include <GeomLib_MakeCurvefromApprox.hxx>
 #include <Precision.hxx>
+#include <Standard_Failure.hxx>
 #include <NCollection_Array1.hxx>
+#include <NCollection_Vector.hxx>
+
+#include <algorithm>
 
 //=================================================================================================
 
@@ -185,6 +193,196 @@ static double ComputeTolReached(const occ::handle<Adaptor3d_Curve>& c3d,
   double       aDeviation = aMult * sqrt(d2);
   aDeviation = std::max(aDeviation, Precision::Confusion()); // Tolerance in modeling space.
   return aDeviation;
+}
+
+//=================================================================================================
+
+// Square of the distance between the 3d curve and the 2d curve on surface at a parameter, or -1
+// where either cannot be evaluated or is infinite.
+static double SquareDeviation(const occ::handle<Adaptor3d_Curve>& theC3d,
+                              const Adaptor3d_CurveOnSurface&     theCOnS,
+                              const double                        theParam)
+{
+  gp_Pnt aPnt3d, aPntOnSurf;
+  try
+  {
+    aPnt3d     = theC3d->EvalD0(theParam);
+    aPntOnSurf = theCOnS.EvalD0(theParam);
+  }
+  catch (Standard_Failure const&)
+  {
+    return -1.0;
+  }
+  if (Precision::IsInfinite(aPntOnSurf.X()) || Precision::IsInfinite(aPntOnSurf.Y())
+      || Precision::IsInfinite(aPntOnSurf.Z()))
+  {
+    return -1.0;
+  }
+  return aPnt3d.SquareDistance(aPntOnSurf);
+}
+
+//=================================================================================================
+
+// Largest square deviation in [theFirst, theLast] around a sampled local maximum, located by
+// golden-section search; -1 where the deviation cannot be evaluated.
+static double LocateMaxSquareDeviation(const occ::handle<Adaptor3d_Curve>& theC3d,
+                                       const Adaptor3d_CurveOnSurface&     theCOnS,
+                                       double                              theFirst,
+                                       double                              theLast)
+{
+  constexpr double THE_RATIO         = 0.6180339887498949;
+  constexpr int    THE_NB_ITERATIONS = 40;
+  double           aLeft             = theLast - THE_RATIO * (theLast - theFirst);
+  double           aRight            = theFirst + THE_RATIO * (theLast - theFirst);
+  double           aLeftValue        = SquareDeviation(theC3d, theCOnS, aLeft);
+  double           aRightValue       = SquareDeviation(theC3d, theCOnS, aRight);
+  for (int anIteration = 0; anIteration < THE_NB_ITERATIONS; ++anIteration)
+  {
+    if (aLeftValue < 0.0 || aRightValue < 0.0)
+    {
+      return -1.0;
+    }
+    if (aLeftValue < aRightValue)
+    {
+      theFirst    = aLeft;
+      aLeft       = aRight;
+      aLeftValue  = aRightValue;
+      aRight      = theFirst + THE_RATIO * (theLast - theFirst);
+      aRightValue = SquareDeviation(theC3d, theCOnS, aRight);
+    }
+    else
+    {
+      theLast     = aRight;
+      aRight      = aLeft;
+      aRightValue = aLeftValue;
+      aLeft       = theLast - THE_RATIO * (theLast - theFirst);
+      aLeftValue  = SquareDeviation(theC3d, theCOnS, aLeft);
+    }
+  }
+  if (aLeftValue < 0.0 || aRightValue < 0.0)
+  {
+    return -1.0;
+  }
+  return std::max(aLeftValue, aRightValue);
+}
+
+//=================================================================================================
+
+// Maximal deviation of a 2d curve on surface from the 3d curve, bounding the curve that is
+// returned. ComputeTolReached samples it uniformly; a 2d curve built by the reparametrization
+// departs from the 3d curve between such samples where the change of variable it composes is
+// steep, as near an extremity at which the given 2d curve does not start at the point of the 3d
+// curve, and there its deviation can exceed the sampled one several times. When the 2d curve is a
+// B-spline, the deviation is also sampled inside each of its knot spans, and its largest local
+// maxima are located between the neighbouring samples.
+static double ComputeTolReachedOnSpans(const occ::handle<Adaptor3d_Curve>& theC3d,
+                                       const Adaptor3d_CurveOnSurface&     theCOnS,
+                                       const int                           theNbSamples)
+{
+  const double                          aSampled = ComputeTolReached(theC3d, theCOnS, theNbSamples);
+  const occ::handle<Adaptor2d_Curve2d>& aCurve2d = theCOnS.GetCurve();
+  if (Precision::IsInfinite(aSampled) || aCurve2d.IsNull()
+      || aCurve2d->GetType() != GeomAbs_BSplineCurve)
+  {
+    return aSampled;
+  }
+
+  const occ::handle<Geom2d_BSplineCurve> aBSpline = aCurve2d->BSpline();
+  const double                           aFirst   = theC3d->FirstParameter();
+  const double                           aLast    = theC3d->LastParameter();
+  const int aNbSpans = std::max(aBSpline->LastUKnotIndex() - aBSpline->FirstUKnotIndex(), 1);
+  // Interior points per span: as many as the degree (at least 3), at most 1000 in all.
+  const int aMaxPoints = 1000;
+  const int aNbInSpan =
+    std::max(1, std::min(std::max(aBSpline->Degree(), 3), aMaxPoints / aNbSpans));
+
+  // The deviation at the ends of the spans and at their interior points, in parameter order.
+  NCollection_Vector<double> aParams;
+  NCollection_Vector<double> aSqDeviations;
+  const auto                 anAddSample = [&](const double theParam) {
+    const double aSqDeviation = SquareDeviation(theC3d, theCOnS, theParam);
+    aParams.Append(theParam);
+    aSqDeviations.Append(aSqDeviation);
+    return aSqDeviation >= 0.0;
+  };
+  if (!anAddSample(aFirst))
+  {
+    return Precision::Infinite();
+  }
+  for (int aKnotIndex = aBSpline->FirstUKnotIndex(); aKnotIndex < aBSpline->LastUKnotIndex();
+       ++aKnotIndex)
+  {
+    const double aSpanFirst = std::max(aBSpline->Knot(aKnotIndex), aFirst);
+    const double aSpanLast  = std::min(aBSpline->Knot(aKnotIndex + 1), aLast);
+    if (aSpanLast <= aSpanFirst)
+    {
+      continue;
+    }
+    for (int aPointIndex = 1; aPointIndex <= aNbInSpan + 1; ++aPointIndex)
+    {
+      const double aParam = aSpanFirst + (aSpanLast - aSpanFirst) * aPointIndex / (aNbInSpan + 1.0);
+      if (!anAddSample(aParam))
+      {
+        return Precision::Infinite();
+      }
+    }
+  }
+
+  const int aNbSamples      = aParams.Length();
+  double    aMaxSqDeviation = 0.0;
+  for (int anIndex = 0; anIndex < aNbSamples; ++anIndex)
+  {
+    aMaxSqDeviation = std::max(aMaxSqDeviation, aSqDeviations.Value(anIndex));
+  }
+
+  // The sampled local maxima within a factor of 1.5 of the largest are candidates for the largest,
+  // since a sampled value can understate its local maximum; the 20 largest are located.
+  constexpr int           THE_MAX_LOCATED = 20;
+  const double            aCandidateSq    = aMaxSqDeviation / (1.5 * 1.5);
+  NCollection_Vector<int> aCandidates;
+  for (int anIndex = 0; anIndex < aNbSamples; ++anIndex)
+  {
+    const double aValue = aSqDeviations.Value(anIndex);
+    if (aValue >= aCandidateSq && (anIndex == 0 || aSqDeviations.Value(anIndex - 1) <= aValue)
+        && (anIndex + 1 == aNbSamples || aSqDeviations.Value(anIndex + 1) <= aValue))
+    {
+      aCandidates.Append(anIndex);
+    }
+  }
+  double aLocatedSq = aMaxSqDeviation;
+  for (int aLocated = 0; aLocated < THE_MAX_LOCATED; ++aLocated)
+  {
+    int aBest = -1;
+    for (int aCandidate = 0; aCandidate < aCandidates.Length(); ++aCandidate)
+    {
+      const int anIndex = aCandidates.Value(aCandidate);
+      if (anIndex >= 0
+          && (aBest < 0
+              || aSqDeviations.Value(anIndex) > aSqDeviations.Value(aCandidates.Value(aBest))))
+      {
+        aBest = aCandidate;
+      }
+    }
+    if (aBest < 0)
+    {
+      break;
+    }
+    const int anIndex              = aCandidates.Value(aBest);
+    aCandidates.ChangeValue(aBest) = -1;
+    const double aLocal =
+      LocateMaxSquareDeviation(theC3d,
+                               theCOnS,
+                               aParams.Value(std::max(anIndex - 1, 0)),
+                               aParams.Value(std::min(anIndex + 1, aNbSamples - 1)));
+    if (aLocal < 0.0)
+    {
+      return Precision::Infinite();
+    }
+    aLocatedSq = std::max(aLocatedSq, aLocal);
+  }
+
+  // The same margin as ComputeTolReached for a discrete deviation.
+  return std::max(aSampled, 1.05 * sqrt(aLocatedSq));
 }
 
 //=================================================================================================
@@ -355,7 +553,7 @@ void Approx_SameParameter::Build(const double Tolerance)
   mySameParameter                = CheckSameParameter(aData, aMaxSqDeviation);
   if (mySameParameter)
   {
-    myTolReached = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+    myTolReached = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
     myDone       = true;
     return;
   }
@@ -366,7 +564,7 @@ void Approx_SameParameter::Build(const double Tolerance)
     // problems with projection
     if (aData.myNbPnt < aNbPnt)
     {
-      myTolReached = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+      myTolReached = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
       myCurve2d    = Geom2dAdaptor::MakeCurve(*myHCurve2d);
       myDone       = false;
       return;
@@ -382,7 +580,7 @@ void Approx_SameParameter::Build(const double Tolerance)
     // Cannot compute tangents.
     mySameParameter = false;
     myDone          = false;
-    myTolReached    = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+    myTolReached    = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
     return;
   }
 
@@ -410,7 +608,7 @@ void Approx_SameParameter::Build(const double Tolerance)
       // Interpolation fails.
       mySameParameter = false;
       myDone          = false;
-      myTolReached    = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+      myTolReached    = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
       return;
     }
 
@@ -451,7 +649,7 @@ void Approx_SameParameter::Build(const double Tolerance)
         occ::handle<Geom2d_BSplineCurve> aC2d      = aCurveBuilder.Curve2dFromTwo1d(1, 2);
         occ::handle<Adaptor2d_Curve2d>   aHCurve2d = new Geom2dAdaptor_Curve(aC2d);
         aData.myCOnS.Load(aHCurve2d);
-        myTolReached = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+        myTolReached = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
 
         const double aMult = 250.0; // To be tolerant with discrete tolerance.
         if (myTolReached < aMult * besttol)
@@ -487,7 +685,7 @@ void Approx_SameParameter::Build(const double Tolerance)
 
     // Original 2d curve.
     aData.myCOnS.Load(myHCurve2d);
-    myTolReached = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+    myTolReached = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
     myCurve2d    = Geom2dAdaptor::MakeCurve(*myHCurve2d);
 
     // Approximation curve.
@@ -529,7 +727,7 @@ void Approx_SameParameter::Build(const double Tolerance)
     occ::handle<Adaptor2d_Curve2d>   aHCurve2d = new Geom2dAdaptor_Curve(aC2d);
     aData.myCOnS.Load(aHCurve2d);
 
-    double anApproxTol = ComputeTolReached(myC3d, aData.myCOnS, 2 * myNbSamples);
+    double anApproxTol = ComputeTolReachedOnSpans(myC3d, aData.myCOnS, 2 * myNbSamples);
     if (anApproxTol < myTolReached)
     {
       myTolReached = anApproxTol;
