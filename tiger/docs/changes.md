@@ -4,8 +4,10 @@ TigerOCCT's corrections to the OCCT source, each against the 8.0.2 baseline
 ([baseline.md](baseline.md)): the defect, its cause, the correction, the
 regression tests that fail without it and pass with it, and the evidence that
 it improves results without making others worse. Every correction is one
-commit that changes OCCT source and its tests only, so
-`git log V8_0_2.. -- src tests` lists them all; this document explains them. They are written to upstream's conventions and
+commit that changes OCCT source and adds its tests; the updates of upstream's
+Draw references a correction requires, and the dated modification notices,
+are commits of their own, so `git log V8_0_2.. -- src tests` lists them all and
+each kind stays separately identifiable; this document explains them. They are written to upstream's conventions and
 could be offered upstream, but nothing has been submitted.
 
 The evidence comes from three sources:
@@ -18,6 +20,112 @@ The evidence comes from three sources:
   `tiger-3d` 0.30.0.29 executable, and its fillet captures - the exact inputs
   of failed fillets - run by a standalone program; the captures and any
   geometry derived from licensed artwork stay with Tiger3dForge, never here.
+
+## Same parameter
+
+### The reached tolerance accounts for the 2d curve
+
+**Defect.** Tiger3dForge's `examples/precision-bit-driver/precision-bit-driver.t3f`
+builds with 8.0.1 and fails with 8.0.2: the fillet of the flute edges
+(1.5 mm) is invalid under the exact validity check, because one edge's 2d
+curve departs from its 3d curve by 1.9e-4 mm under a tolerance of 4.4e-5
+(*Known defects* in [baseline.md](baseline.md)).
+
+**Cause.** Upstream's `d345580578` (*Fix periodic fillet spine closure
+continuity*, #1501, in 8.0.2) smooths the closure of a periodic spine; a stripe
+starting there now has a 2d curve whose start lies 4.4e-5 from the 3d curve's.
+`BRepLib::SameParameter` rebuilds such a 2d curve with `Approx_SameParameter`
+and lowers the edge's tolerance to the `TolReached` the latter reports. That
+figure was sampled uniformly (`ComputeTolReached`), while the rebuilt curve
+composes a change of variable that is steep near such a start, and departs
+from the 3d curve most between the samples: the reported tolerance understated
+the deviation by a factor of 4. The defect is older than 8.0.2 - #1501 only
+made a common fillet reach it.
+
+**Correction.** Wherever `Approx_SameParameter` reports the tolerance of a 2d
+curve it returns or confirms, the deviation is also sampled inside each knot
+span of a B-spline 2d curve (at least three samples a span, at most 1000 in
+all), and its largest local maxima - those within a factor 1.5 of the largest
+sample, at most 20 - are located between the samples by golden-section search;
+the reported tolerance is the larger of the sampled maximum and 1.05 times the
+located one (`ComputeTolReachedOnSpans`, `Approx_SameParameter.cxx`). Where the
+deviation cannot be evaluated, the reported tolerance is infinite, so the
+curve is not accepted on it. The approximation itself is unchanged: this
+corrects what the algorithm **measures and reports**, not the 2d curve it
+builds, and a larger reported tolerance is never evidence that a curve is
+correct - only that the edge no longer claims a tolerance its geometry does
+not meet.
+
+**What the reported tolerance is.** A better estimate of the deviation, **not
+a proven bound**. The located maxima assume one maximum per bracket, the
+samples follow the 2d curve's knots but not the 3d curve's or the surface's,
+smaller maxima are not located, and the 1.05 margin is a heuristic. Measured
+over the full Draw grid (every call reached, 225 235 in all, each compared with
+a dense reference of 4000 uniform samples refined at its 50 largest maxima,
+itself an estimate from below), on the 6569 calls whose deviation exceeds
+1e-7:
+
+| | Reported below the reference | Below 0.5 of it | Below 0.1 of it | Smallest ratio | Below 1e-4 while the deviation is not |
+| --- | --- | --- | --- | --- | --- |
+| 8.0.2 (uniform samples) | 1367 (20.8 %) | 579 | 268 | 6e-8 | 128 |
+| Corrected | 186 (2.8 %) | 30 | 0 | 0.15 | 0 |
+
+The worst corrected case is a 2d curve confirmed without approximation whose
+deviation (3.3e-5) is 6.5 times the reported 5.0e-6. A residual of the same
+kind remains where `BRepLib::SameParameter` keeps a given 2d curve under 23
+samples (*Residual* below). In 7 calls the reported tolerance (2.1, the
+tolerance carried over from an earlier attempt that the kept curve did not
+improve on) exceeds the deviation (at most 2e-3) a thousandfold - the same
+control flow as 8.0.2's, conservative, and not changed.
+
+The correction also changes decisions: `Approx_SameParameter` keeps a curve if
+its reported tolerance is within reach, and between two candidate curves keeps
+the one with the smaller reported tolerance, so every exit, the fallbacks
+after a failed tangent or interpolation included, takes the same estimate.
+
+**Tests.** `Approx_SameParameterTest.TolReached_InconsistentStart_CoversReturnedCurveDeviation`
+and `BRepLib_SameParameterTest.SameParameter_InconsistentStart_EdgeWithinTolerance`,
+on the contact curve of the Tiger3dForge fillet, a rational degree 11 curve on a
+cylinder: both fail with 8.0.2.
+
+**Effect on upstream's tests.** Thirteen Draw cases change. In each, the 2d
+curves were measured against their edge's tolerance, densely (20001 samples
+per curve) and geometrically (each point of either curve projected on the
+other, which no reparametrization can improve on):
+
+| Case | 8.0.2 | Corrected | Disposition |
+| --- | --- | --- | --- |
+| `blend simple U1`, `blend buildevol K2` | 4 curves 3.1e-6 from their 3d curves under a tolerance of 1.0e-7: faulty (`TODO OCC22817`) | tolerance covers the deviation: valid | the TODO removed: the result, 3 µm from its curves, is sound |
+| `mkface after_extsurf_and_offset` B3, B4, B5, B7, B9, C1, C2, C4 | tolerance 1.5e-7-4.2e-7, 2 of 4 curves over it, by up to 2.8 | 3.0e-7-9.8e-7, none over, at most 0.95 | the references were the understated tolerances: updated to the corrected ones, sub-micron |
+| `bugs modalg_5 bug24203` (`sameparameter`, at most 0.2) | 0.136, 1 of 2 curves over it (0.242, ratio 1.77) | 0.254, none over | a **known defect**, marked (`TODO OCC24203`): the curve lies within 0.009 mm of the 3d curve, but is not reparametrized |
+| `bugs modalg_6 bug27015` (sewing, 0.0297) | 0.0297, 56 of 336 curves over it, by up to 3539 (105 mm) | 143, 28 of 336 over, by at most 1.43 | a **known defect**, marked again (upstream's `TODO OCC27531`): the 2d curves lie up to 32 mm from their 3d curves |
+| `blend simple X4` | valid; exact check: invalid curve on surface | tolerance covers the deviation; a wire crossing | a **known defect**, marked (upstream's `TODO OCC26740`) |
+
+With 8.0.2 every one of these shapes is invalid under the exact check; the
+references recorded the understated tolerances. `bug27015`'s own comment says
+the 2d and 3d curves are about 130 mm apart, the tolerance upstream recorded
+before `0027531` lowered it to 0.0297. In `X4`, the fillet's boundary passes
+1.4e-6 mm from another edge of the same face 52 mm from any vertex; the 2d
+curves kept now, within their tolerance of 1.4e-4, cross there, which
+`BRepCheck_Wire` reports as a self-intersection, while 8.0.2's do not cross
+but leave the surface by more than their tolerance. The volume and maximal
+tolerance of the result are the same. A defective result stays a failing
+expectation marked as a known defect (`BAD`), never a passing one.
+
+**Residual.** In `bug27015` 28 curves still exceed their tolerance by up to
+1.43 (8e-6 against 5.6e-6), and in `mkface after_extsurf_and_offset A5` two by
+1.45 with 8.0.2 and the correction alike: `BRepLib::SameParameter` keeps a
+given 2d curve under the error it samples at 23 points
+(`ComputeTol`), which can understate it. Locating that error exactly
+corrected both measured cases only partly, cost an extremum search per kept
+curve, and changed no other result, so it was not kept.
+
+**Cost.** One evaluation more per sample, at most 1000 samples and 20
+golden-section searches of 40 evaluations per curve. On the 38 other
+Tiger3dForge example models that fillet or chamfer, run once each with and
+without it on the fillet corrections, total CPU time is 161.7 s against
+165.9 s, and no model is more than 3.4 % slower, within run-to-run noise.
+`precision-bit-driver` builds again in 78 s of CPU time; 8.0.1 took 77 s.
 
 ## Fillets
 

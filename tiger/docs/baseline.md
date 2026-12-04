@@ -34,13 +34,13 @@ and exits 3, on every run; with the 8.0.1 libraries it exits 0. The other 73
 example models give the same outcome with both. This matches Tiger3dForge's
 own diagnosis. It is a known 8.0.2 defect, not acceptable behaviour, and no
 reproduction has been sent upstream (see `AGENTS.md`, *Security and legal
-constraints*). **Cause found, correction pending:** `Approx_SameParameter`
-reports a tolerance sampled uniformly that can understate the deviation of the
-2d curve it returns several times, and upstream's #1501 (`d345580578`) made a
-common fillet reach it. A correction is prepared, but it changes the outcome
-of eleven upstream Draw cases whose references were recorded from such
-understated tolerances, and updating those references is the Architect's
-decision.
+constraints*). **Corrected** in TigerOCCT ([changes.md](changes.md), *Same
+parameter*): `Approx_SameParameter` reported a tolerance sampled uniformly
+that could understate the deviation of the 2d curve it returns several times,
+and upstream's #1501 (`d345580578`) made a common fillet reach it. The
+correction changes thirteen upstream Draw cases whose references were recorded
+from such understated tolerances; their dispositions are in changes.md, and
+the three whose geometry stays defective are below.
 
 ### Fillets that throw, fail or approximate beyond their tolerance
 
@@ -58,13 +58,41 @@ success. **Corrected** in TigerOCCT ([changes.md](changes.md), *Fillets*).
 two curves exceed their tolerance by a factor of 1.45 (8.2e-7 against
 5.7e-7), and the shape fails the exact validity check. Not corrected.
 
+### Defective geometry that 8.0.2 recorded as within tolerance
+
+With 8.0.2 these results claim tolerances their 2d curves do not meet; with
+the same-parameter correction their tolerances measure the deviation, and the
+geometry stays defective. Each is marked as a known defect, so it reports
+`BAD`, never `OK` ([changes.md](changes.md), *Same parameter*). Not corrected.
+
+- `bugs modalg_5 bug24203`: `sameparameter` does not reparametrize an edge's
+  second curve on surface, which lies within 0.009 mm of the 3d curve but
+  departs from it by 0.242 mm at the same parameter (expected at most 0.2).
+- `bugs modalg_6 bug27015`: the sewn result's 2d curves on nearly planar cones
+  lie up to 32 mm from their 3d curves (105 mm at the same parameter); 28
+  curves still exceed their edge's tolerance by up to 1.43.
+- `blend simple X4`: the fillet's boundary passes 1.4e-6 mm from another edge
+  of its face, and the 2d curves cross there (`BRepCheck_SelfIntersectingWire`).
+
 ### Timing-sensitive Draw cases
 
-`bugs caf bug31918_1` (a document load-time ratio) and `bugs modalg_7 bug83`
-(a section within 0.1 s of wall-clock time) compare elapsed times. Each failed
-once in a full run of 8 parallel workers under the CPU limit, where nothing
-they run had changed, and passed when rerun alone. A failure of either is
+`bugs caf bug31918_1` (a document load-time ratio), `bugs modalg_7 bug83`
+(a section within 0.1 s of wall-clock time) and `bugs modalg_6 bug27884` (its
+`TODO ?CR33225` on a slowdown, so `BAD` or `OK`) compare elapsed times. The
+first two each failed once in a full run of 8 parallel workers under the CPU
+limit, where nothing they run had changed, and passed when rerun alone;
+`bug27884` is `BAD` in the 8.0.2 baseline's full run and `OK` in later ones.
+A failure of any of them is
 checked by a rerun before it is attributed to a change.
+
+### Nondeterministic Draw case: `offset compshape A3`
+
+`offset compshape A3` computes the expected volume on some runs and a wrong one
+(1.43e7 against 3.08e6) with a faulty shape on others, with the same binaries
+and input: 3 runs of 10 in one Draw process with unmodified 8.0.2, 2 of 10 with
+TigerOCCT's corrections. Its optional `TODO ?OCC23068` makes it `BAD` or `OK`,
+never `FAILED`, so a change in its status between runs says nothing about a
+change. Not investigated.
 
 ### `bugs modalg_7 bug26034` on Windows and Linux
 
