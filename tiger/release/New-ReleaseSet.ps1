@@ -24,7 +24,10 @@
     real run; it is evidence, never a release.
 
     .EXAMPLE
-    pwsh -File tiger/release/New-ReleaseSet.ps1 -Version 8.0.2-tiger.1 -CommitSha <sha> -SourceArchive src/TigerOCCT-8.0.2-tiger.1-source.tar.gz -PackageDirectory win,linux -OutputDirectory release
+    ./tiger/release/New-ReleaseSet.ps1 -Version 8.0.2-tiger.1 -CommitSha <sha> -SourceArchive src/TigerOCCT-8.0.2-tiger.1-source.tar.gz -PackageDirectory win, linux -OutputDirectory release
+
+    From PowerShell, as the release action runs it: -PackageDirectory is a list, which pwsh -File would pass as
+    the one path 'win,linux'.
 #>
 [CmdletBinding()]
 param(

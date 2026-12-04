@@ -155,8 +155,10 @@ TigerOCCT follows TigerAiCore's release model (TigerAiCore
   3. `Invoke-TigerOcctLinuxLab.ps1 -TestPackageDirectory <set>` for Linux: the
      same test in TigerLinuxLab with the scripts of the set's own source
      archive, building nothing;
-  4. Tiger3dForge's integration check against the Windows package
-     (Tiger3dForge `tools/Provision-TigerOcct.ps1`).
+  4. Tiger3dForge's integration check against the Windows package and, in
+     TigerLinuxLab, the Linux package (Tiger3dForge
+     `tools/Provision-TigerOcct.ps1`; `tests/lab/linux/Invoke-LinuxBuild.ps1
+     -TigerOcctPackage <set>`).
 - **Rehearsal.** Before the first release the tooling is proved locally on a
   development candidate: one exported source archive, the Windows package
   built from it under the CPU limit (`Build-ReleasePackage.ps1 -Rehearsal`),
@@ -164,7 +166,10 @@ TigerOCCT follows TigerAiCore's release model (TigerAiCore
   (`Invoke-TigerOcctLinuxLab.ps1 -SourceArchive`), the set assembled and
   proved (`New-ReleaseSet.ps1 -Rehearsal`,
   `Get-ReleaseArtifacts.ps1 -ArtifactDirectory -Rehearsal`) and the publish
-  plan shown (`Publish-DraftRelease.ps1 -PlanOnly`). `Test-ReleaseTooling.ps1`
+  plan shown (`Publish-DraftRelease.ps1 -PlanOnly`). The plan reads the
+  release notes of the version it is given, so for the development version it
+  runs in a scratch clone of the commit that carries a copy of the notes under
+  that version. `Test-ReleaseTooling.ps1`
   tests the gates against synthetic sets. A rehearsal set is evidence, never a
   release.
 - **Publication** is the Architect's: promoting `dev` to `main`, starting
