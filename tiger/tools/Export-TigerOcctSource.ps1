@@ -55,3 +55,6 @@ try {
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "source  $Destination  ($(if ($state.Dirty) { "working tree on $($state.Commit), dirty" } else { $state.Commit }))"
+# The exit code is this script's own, never that of the last native command it ran (Git outside a
+# checkout fails before the tree's SOURCE_COMMIT is read).
+exit 0

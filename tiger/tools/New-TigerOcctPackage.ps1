@@ -211,3 +211,6 @@ $sums = Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Name -match '\
 Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Value $sums -Encoding ascii
 Write-Host "PASS  $archive ($([math]::Round((Get-Item $archive).Length / 1MB, 1)) MB, $(@($files).Count) files, toolkits: $($record.toolkits -join ' '))"
 Write-Host "      $sourceArchive"
+# The exit code is this script's own, never that of the last native command it ran (Git outside a
+# checkout fails before the tree's SOURCE_COMMIT is read).
+exit 0
