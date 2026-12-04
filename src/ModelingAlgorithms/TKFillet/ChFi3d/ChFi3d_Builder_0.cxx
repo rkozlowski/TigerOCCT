@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-03: a guideline whose first derivative vanishes at an end is
+//  re-approximated (tiger/docs/changes.md).
+
 //  modified by ofv - Thu Feb 26 11:18:16 2004 OCC5246
 //  Modified by skv - Fri Oct 24 14:24:47 2003 OCC4077
 //  Modified by skv - Mon Jun 16 15:50:44 2003 OCC615

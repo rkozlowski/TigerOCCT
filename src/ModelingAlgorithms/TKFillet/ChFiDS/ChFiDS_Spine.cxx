@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-03: D1 gives the tangent of the first non-null derivative where
+//  the first vanishes (tiger/docs/changes.md).
+
 // Modified by isg, Thu Mar 17 09:21:31 1994
 
 #include <BRepLProp_CLProps.hxx>

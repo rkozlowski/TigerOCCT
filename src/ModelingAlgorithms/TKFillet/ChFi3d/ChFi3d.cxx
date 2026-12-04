@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-03: ConcaveSide takes the limiting normal where DU ^ DV vanishes
+//  (tiger/docs/changes.md).
+
 #include <ChFi3d.hxx>
 
 #include <BRep_Tool.hxx>

@@ -12,6 +12,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-03: InternalPerform refuses a reframing behind the last accepted
+//  section (tiger/docs/changes.md).
+
 #include <BRepBlend_Walking.hxx>
 
 #include <Adaptor2d_Curve2d.hxx>

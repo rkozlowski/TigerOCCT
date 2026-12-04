@@ -143,7 +143,7 @@ cmake_install.cmake
 /.WINDSURF.md
 
 # ============================================================================
-# TigerOCCT: the fork's own root entries (tiger/docs/repository.md)
+# Modified by TigerOCCT on 2026-12-02: the fork's own root entries (tiger/docs/repository.md)
 # ============================================================================
 !/AGENTS.md
 !/CLAUDE.md

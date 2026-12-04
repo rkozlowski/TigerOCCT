@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-03: an edge's direction of travel where its first derivative
+//  vanishes is its tangent (tiger/docs/changes.md).
+
 #include <Adaptor2d_Curve2d.hxx>
 #include <AppBlend_Approx.hxx>
 #include <Blend_CurvPointFuncInv.hxx>

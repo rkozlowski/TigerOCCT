@@ -14,6 +14,10 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-03: CompleteData refuses an approximation that misses its 3d
+//  tolerance, and ComputeData discards a stalled prolongation that cannot be approximated
+//  (tiger/docs/changes.md).
+
 // modif : jlr branchement F(t) pour Edge/Face
 //  Modified by skv - Wed Jun  9 17:16:26 2004 OCC5898
 //  modified by Edward AGAPOV (eap) Fri Feb  8 2002 (bug occ67 == BUC61052)
