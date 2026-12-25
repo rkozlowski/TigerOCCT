@@ -1,10 +1,10 @@
 ---
-TigerAiCore.version: 1.37.0
+TigerAiCore.version: 1.38.0
 ---
 
 # AI Agent Instructions
 
-<!-- TigerAiCore:begin version="1.37.0" sha256="8dada3bc5e0654eda2060c9c46f04ef49b00423d90384d312ba21f2638168799" -->
+<!-- TigerAiCore:begin version="1.38.0" sha256="6d07fbd55ab0fc826d2678d5b6d4079e90e89ea3e9a4487d3233138569938769" -->
 ## TigerAiCore inherited rules
 
 <!-- Managed content. Author these rules in AGENTS.core.md in the TigerAiCore repository, never in a project copy. -->
@@ -312,7 +312,10 @@ complete form of each rule is in the role instructions (`AI-CODER.md`,
   silently changing it.
 - **Autonomy boundary** — decide routine, local, reversible matters yourself.
   Escalate any decision that materially affects product behavior, architecture,
-  security, scope, or compatibility; those belong to the Architect.
+  security, scope, or compatibility; those belong to the Architect. Escalate
+  decisions, not uncertainty that investigation could reduce: the Architect is
+  the final decision-maker, not an oracle. Inside an explicitly delegated
+  campaign on `dev` such decisions are made provisionally and reported instead.
 - **Escalation format** — when an Architect decision is required, present it as
   `PLANNING TRIGGER`, `IMPACT`, `OPTIONS`, `RECOMMENDATION`, `DECISION NEEDED`.
 - **Autonomous development** — applies only under an explicit
@@ -380,6 +383,23 @@ complete form of each rule is in the role instructions (`AI-CODER.md`,
   squash; if the remote moved or a conflict exists, stop and report. Promotion
   to `main` is the Architect's, at the project's own cadence, and preserves
   history.
+- **Delegated campaigns on `dev`** — only where the current prompt explicitly
+  delegates a long unattended execution window in an opted-in project; no
+  action header, never inferred from task size. Use the window: plan, execute,
+  verify, commit and push each completed green stage, then continue; reassess
+  objectives, priorities, and time; investigate obstacles, try alternatives,
+  and continue independent work around a blocker. Finish early only when the
+  objectives are complete or a demonstrated hard blocker prevents productive
+  work; never pad the window, and a completed stage is not a completed
+  assignment. Architect-owned decisions within the task's scope are made
+  provisionally from evidence — existing knowledge first, then proportionate
+  experiments; **do not transfer uncertainty to the Architect when
+  investigation or experimentation can reduce it** — and reported prominently
+  for the Architect to accept, change, or reject; rejected work is undone by new
+  commits, never by rewriting history. Scope, licensing, security, external or
+  irreversible actions, releases, promotion, required gates, and history
+  protection never move; what cannot be decided safely is isolated, escalated,
+  and worked around. Never present partial delivery as full completion.
 - **First WinGet submission** — **first WinGet submission requires a critical
   review against current TigerWingetHelper guidance**: the application's source
   and release, not only its manifests, reviewed by TigerWingetHelper's review
@@ -422,8 +442,9 @@ complete form of each rule is in the role instructions (`AI-CODER.md`,
   unchanged. If another repository turns out to need changes, stop and request an
   explicit scope change instead of adding it. **Every modified repository gets
   its own verification, hook state, Git history, and proposed `[<ProjectID>]`
-  commit message**; unmodified repositories get none, and no proposal ever spans
-  repositories.
+  commit message** for what it leaves uncommitted, or its reported commits and
+  push state where its work is already committed; unmodified repositories get
+  none, and no proposal ever spans repositories.
 - **Registered capabilities** — repository layout is not topology;
   `TigerAiCore.toml` is. Before claiming a Tiger Lab or tool is unavailable,
   guessing its location, or implementing a replacement, resolve the registered
@@ -670,8 +691,10 @@ complete form of each rule is in the role instructions (`AI-CODER.md`,
   did not start, and a task that started no background work owes no extra
   reporting.
 - **Final response** — structured for fast Architect scanning, and ending with
-  a `Proposed commit message` section whenever repository contents changed and
-  the task did not commit them under an exception above.
+  a `Proposed commit message` section only for repository changes that remain
+  uncommitted. **When all changes are already committed, propose no commit
+  message**: report the actual commits and push state instead, per repository,
+  in single, staged, and cross-project work alike.
 - **Commit message** — the subject begins with `[<ProjectID>]`, and the rest is
   proportional to the change and written for `git log`. A single-line subject
   is complete when it fully describes a small, obvious change; a short body is
