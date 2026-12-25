@@ -271,24 +271,32 @@ consumed when every edge of it is blended or cut away whole and every contact
 on it lies all along on others, or is a point. Its remains leave the result
 with the blends of no width; edges of no length the reconstruction made beside
 it go too, never an edge of the given body. The vertices such an edge
-joined become one whose tolerance reaches them all. The blends are joined along the
+joined become one whose tolerance reaches them all. The faces that stay are the
+result's and the blends' own: where nothing of any face is left the
+reconstruction may find no solid, and the given one stood unblended in the
+result. The blends are joined along the
 contacts they share, at the tolerance those open edges already have; untouched
 shells are put back, and shells are nested into solids and voids. The outcome
 replaces the reconstruction's only if nothing is open, no edge has more than
 two faces and every solid is valid; where contacts met and something of their
-face is left, or no valid solid results, the blend is refused as before. No
+face is left, or faces that are gone cannot be closed over, the blend is refused. No
 radius, position or surface changes: every blend is the one the builder
 computed. (3) `Generated`, `Modified`, `IsDeleted` and `NewFaces` of
 `BRepFilletAPI_MakeFillet` and `BRepFilletAPI_MakeChamfer` follow the closing:
 a consumed face is deleted, a neighbour is modified into its joined
-counterpart, an edge generates the blend in the result.
+counterpart, an edge generates the blend in the result. (4) The contacts miss each other by the
+rounding of the coordinates, so a consumed face may come to the reconstruction as
+a strip some 1e-14 wide, whose loops have their sample points in one:
+`TopOpeBRepBuild_WireEdgeClassifier::CompareElement` made a direction of the two and
+threw. Nothing lies between them to be crossed, so any direction serves.
 
 **Test.** `BRepFilletAPI_ConsumedFacesTest`: disc, cylinder to sphere, cube to
 sphere, bar to capsule, brick, box top, their chamfers to a rim, a ridge and an
 apex, a hollow drilled box, a box turned and moved, a ring whose rims start
 elsewhere, a top edge in two pieces - each one valid solid with its closed-form
 volume - the history and the tangency on a ridge, and a short edge of large
-tolerance far from the blends, which stays. Without the correction none of the
+tolerance far from the blends, which stays; and cubes and bars of three sizes at 36
+places, more than half of which failed for the rounding of their coordinates. Without the correction none of the
 limiting cases is built. `OpenCascadeGTest` passes, and the Draw groups of the
 `smoke` tier have no new failure against the baseline.
 

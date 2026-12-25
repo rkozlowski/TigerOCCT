@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: CompareElement compares two loops whose sample points
+// coincide, in a face blends leave without a width, instead of throwing.
+
 #include <TopOpeBRepBuild_WireEdgeClassifier.hxx>
 
 #include <TopoDS.hxx>
@@ -501,9 +504,12 @@ bool TopOpeBRepBuild_WireEdgeClassifier::CompareElement(const TopoDS_Shape& EE)
 
     // NYI : p2d peut etre un point ou la courbe n'est pas C1.
     // NYI : voir TopOpeBRepTool_ShapeClassifier_FindAPointInTheFace
-    gp_Vec2d v2d(myPoint2d, p2d);
-    gp_Lin2d l2d(myPoint2d, v2d);
-    double   dist  = myPoint2d.Distance(p2d);
+    // Loops of a face that has no width have the two points in one: there is nothing between them
+    // to cross, whatever the direction.
+    double   dist = myPoint2d.Distance(p2d);
+    gp_Lin2d l2d(myPoint2d,
+                 dist > gp::Resolution() ? gp_Dir2d(gp_Vec2d(myPoint2d, p2d))
+                                         : gp_Dir2d(gp_Dir2d::D::X));
     double   tol2d = Precision::PConfusion(); // NYI : a voir
     myFPC.Reset(l2d, dist, tol2d);
     myFirstCompare = false;

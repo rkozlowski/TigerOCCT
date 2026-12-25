@@ -300,6 +300,24 @@ bool ChFi3d_Builder::CloseConsumedFaces(const NCollection_Map<int>& theTouched)
     return theTouched.IsEmpty() || BRepCheck_Analyzer(myShapeResult).IsValid();
   }
 
+  // The faces there are: the result's and the blends' own. Where the blends leave nothing of any
+  // face the reconstruction may find no solid at all, and the given one stands in the result as it
+  // was.
+  NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> aCandidates;
+  for (TopExp_Explorer anExp(myShapeResult, TopAbs_FACE); anExp.More(); anExp.Next())
+  {
+    aCandidates.Add(anExp.Current());
+  }
+  for (int aSurface = 1; aSurface <= myDS->NbSurfaces(); ++aSurface)
+  {
+    for (NCollection_List<TopoDS_Shape>::Iterator aFaceIt(myCoup->NewFaces(aSurface));
+         aFaceIt.More();
+         aFaceIt.Next())
+    {
+      aCandidates.Add(aFaceIt.Value());
+    }
+  }
+
   // The faces that stay, without edges of no length.
   occ::handle<BRepTools_ReShape> aReShape = new BRepTools_ReShape;
   // Only what the reconstruction made beside a face that is gone is a remainder: an edge of the
@@ -334,15 +352,15 @@ bool ChFi3d_Builder::CloseConsumedFaces(const NCollection_Map<int>& theTouched)
     }
   };
   NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> aKept;
-  for (TopExp_Explorer anExp(myShapeResult, TopAbs_FACE); anExp.More(); anExp.Next())
+  for (int aCandidate = 1; aCandidate <= aCandidates.Extent(); ++aCandidate)
   {
-    if (aDropped.Contains(anExp.Current()))
+    const TopoDS_Shape& aFace = aCandidates(aCandidate);
+    if (aDropped.Contains(aFace))
     {
       continue;
     }
-    aKept.Add(anExp.Current());
-    for (TopExp_Explorer anEdgeExp(anExp.Current(), TopAbs_EDGE); anEdgeExp.More();
-         anEdgeExp.Next())
+    aKept.Add(aFace);
+    for (TopExp_Explorer anEdgeExp(aFace, TopAbs_EDGE); anEdgeExp.More(); anEdgeExp.Next())
     {
       const TopoDS_Edge& anEdge = TopoDS::Edge(anEdgeExp.Current());
       if (BRep_Tool::Degenerated(anEdge) || aBodyEdges.Contains(anEdge)
@@ -363,8 +381,7 @@ bool ChFi3d_Builder::CloseConsumedFaces(const NCollection_Map<int>& theTouched)
     // Where the reconstruction left such an edge out by itself, its two ends stand open in the
     // face's wire.
     NCollection_IndexedDataMap<TopoDS_Shape, int, TopTools_ShapeMapHasher> anEnds;
-    for (TopExp_Explorer anEdgeExp(anExp.Current(), TopAbs_EDGE); anEdgeExp.More();
-         anEdgeExp.Next())
+    for (TopExp_Explorer anEdgeExp(aFace, TopAbs_EDGE); anEdgeExp.More(); anEdgeExp.Next())
     {
       for (TopoDS_Iterator aVertexIt(anEdgeExp.Current()); aVertexIt.More(); aVertexIt.Next())
       {

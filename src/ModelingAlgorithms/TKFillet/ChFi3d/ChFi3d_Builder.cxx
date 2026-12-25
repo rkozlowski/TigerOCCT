@@ -486,6 +486,10 @@ void ChFi3d_Builder::Compute()
         {
           badstripes.Append(aBad.Value());
         }
+        if (badstripes.IsEmpty())
+        {
+          badstripes = myListStripe;
+        }
         hasresult = false;
         done      = false;
       };
@@ -585,7 +589,7 @@ void ChFi3d_Builder::Compute()
         {
           isClosed = false;
         }
-        if (!isClosed && !aTouching.IsEmpty())
+        if (!isClosed)
         {
           aRefuseTouching();
           return;

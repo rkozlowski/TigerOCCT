@@ -275,6 +275,39 @@ TEST(BRepFilletAPI_ConsumedFacesTest, BoxTopAboutTheOrigin_RidgeEndsInOneVertex)
   expectSolid(aFillet.Shape(), 1400. + 125. * M_PI + 1000. / 3., 9);
 }
 
+TEST(BRepFilletAPI_ConsumedFacesTest, BoxesAnywhere_AllEdgesAtHalfTheHeight)
+{
+  // Away from the origin the contacts of neighbouring blends miss each other by the rounding of the
+  // coordinates, on either side: a strip some 1e-14 wide is left, or taken twice.
+  for (const double aX : {0., 17.3, 95., 100., -240.7, 1000.3})
+  {
+    for (const double aY : {0., -5., 33.3})
+    {
+      for (const double aZ : {0., 11.1})
+      {
+        for (const double aSize : {7.3, 10., 20.})
+        {
+          for (const double aLonger : {0., 15.})
+          {
+            SCOPED_TRACE(testing::Message() << aSize << " + " << aLonger << " at (" << aX << ", "
+                                            << aY << ", " << aZ << ")");
+            const TopoDS_Shape aBox =
+              BRepPrimAPI_MakeBox(gp_Pnt(aX, aY, aZ), aSize + aLonger, aSize, aSize).Shape();
+            const double             aR = aSize / 2.;
+            BRepFilletAPI_MakeFillet aFillet(aBox);
+            addEdges(aFillet, aBox, aR, [](const gp_Pnt&) { return true; });
+            aFillet.Build();
+            ASSERT_TRUE(aFillet.IsDone());
+            expectSolid(aFillet.Shape(),
+                        M_PI * aR * aR * aLonger + 4. / 3. * M_PI * aR * aR * aR,
+                        aLonger > 0. ? 12 : 8);
+          }
+        }
+      }
+    }
+  }
+}
+
 TEST(BRepFilletAPI_ConsumedFacesTest, RingTopMeetsWhereverItsRimsStart)
 {
   for (const double aTurn : {0., 1., M_PI / 2.})
