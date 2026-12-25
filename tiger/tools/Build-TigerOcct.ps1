@@ -93,6 +93,8 @@ if ($dependencyIds) {
     if ($paths.Contains('googletest')) {
         $options.FETCHCONTENT_SOURCE_DIR_GOOGLETEST = $paths['googletest'].Replace('\', '/')
         $options.FETCHCONTENT_FULLY_DISCONNECTED = 'ON'
+        # The pinned source, never the package an earlier installation of this profile exported without headers.
+        $options.CMAKE_DISABLE_FIND_PACKAGE_GTest = 'ON'
     }
     if ($paths.Contains('occt-3rdparty-vc14-64')) {
         $options['3RDPARTY_DIR'] = (Split-Path $paths['occt-3rdparty-vc14-64'] -Parent).Replace('\', '/')
