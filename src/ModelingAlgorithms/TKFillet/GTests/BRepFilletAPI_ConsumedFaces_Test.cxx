@@ -308,6 +308,32 @@ TEST(BRepFilletAPI_ConsumedFacesTest, BoxesAnywhere_AllEdgesAtHalfTheHeight)
   }
 }
 
+TEST(BRepFilletAPI_ConsumedFacesTest, BoxBeyondHalfItsHeight_NamesContoursThatExist)
+{
+  for (const double aRadius : {5.001, 5.1, 6., 9.})
+  {
+    SCOPED_TRACE(aRadius);
+    const TopoDS_Shape       aBox = BRepPrimAPI_MakeBox(10., 10., 10.).Shape();
+    BRepFilletAPI_MakeFillet aFillet(aBox);
+    addEdges(aFillet, aBox, aRadius, [](const gp_Pnt&) { return true; });
+    try
+    {
+      aFillet.Build();
+    }
+    catch (const Standard_Failure&)
+    {
+    }
+    EXPECT_FALSE(aFillet.IsDone() && BRepCheck_Analyzer(aFillet.Shape()).IsValid());
+    for (int i = 1; i <= aFillet.NbFaultyContours(); ++i)
+    {
+      const int aContour = aFillet.FaultyContour(i);
+      ASSERT_GE(aContour, 1);
+      ASSERT_LE(aContour, aFillet.NbContours());
+      EXPECT_GE(aFillet.NbEdges(aContour), 1);
+    }
+  }
+}
+
 TEST(BRepFilletAPI_ConsumedFacesTest, RingTopMeetsWhereverItsRimsStart)
 {
   for (const double aTurn : {0., 1., M_PI / 2.})

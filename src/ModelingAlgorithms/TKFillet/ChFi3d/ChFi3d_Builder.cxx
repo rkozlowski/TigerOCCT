@@ -486,9 +486,16 @@ void ChFi3d_Builder::Compute()
         {
           badstripes.Append(aBad.Value());
         }
-        if (badstripes.IsEmpty())
+        // Without contacts to blame it is every contour; the corners' stripes, which have no spine,
+        // are none.
+        for (NCollection_List<occ::handle<ChFiDS_Stripe>>::Iterator aStripeIt(myListStripe);
+             aTouching.IsEmpty() && aStripeIt.More();
+             aStripeIt.Next())
         {
-          badstripes = myListStripe;
+          if (!aStripeIt.Value()->Spine().IsNull())
+          {
+            badstripes.Append(aStripeIt.Value());
+          }
         }
         hasresult = false;
         done      = false;
