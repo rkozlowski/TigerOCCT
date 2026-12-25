@@ -288,7 +288,14 @@ counterpart, an edge generates the blend in the result. (4) The contacts miss ea
 rounding of the coordinates, so a consumed face may come to the reconstruction as
 a strip some 1e-14 wide, whose loops have their sample points in one:
 `TopOpeBRepBuild_WireEdgeClassifier::CompareElement` made a direction of the two and
-threw. Nothing lies between them to be crossed, so any direction serves.
+threw. Nothing lies between them to be crossed, so any direction serves. (5) Two fillets as
+wide as the face between them that end on one further face, a peg's sides on its
+bottom, have arcs there that meet end to end. `ChFi3d_Builder::PerformOneCorner`
+took any contact of the two for an overlap; one in points that end both arcs, within
+the tolerance it compares them at, is none. (6) Two contacts that cut an edge in one
+point may come in either order by the same rounding, and in the wrong one, or none,
+the reconstruction keeps the two sides cut away instead of nothing:
+`OrderMeetingCuts` puts the one that opens the remainder first.
 
 **Test.** `BRepFilletAPI_ConsumedFacesTest`: disc, cylinder to sphere, cube to
 sphere, bar to capsule, brick, box top, their chamfers to a rim, a ridge and an
@@ -296,7 +303,8 @@ apex, a hollow drilled box, a box turned and moved, a ring whose rims start
 elsewhere, a top edge in two pieces - each one valid solid with its closed-form
 volume - the history and the tangency on a ridge, and a short edge of large
 tolerance far from the blends, which stays; and cubes and bars of three sizes at 36
-places, more than half of which failed for the rounding of their coordinates. Without the correction none of the
+places, more than half of which failed for the rounding of their coordinates; pegs
+with their sides and top rounded at half their width; and the contours a refusal names. Without the correction none of the
 limiting cases is built. `OpenCascadeGTest` passes, and the Draw groups of the
 `smoke` tier have no new failure against the baseline.
 

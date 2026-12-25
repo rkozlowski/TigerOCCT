@@ -787,6 +787,11 @@ private:
 
   Standard_EXPORT void PerformFilletOnVertex(const int Index);
 
+  //! Puts two contacts that cut an edge in one point, each keeping the side the other takes, in the
+  //! order that leaves nothing between them. In the other order, or none, as the rounding of the
+  //! coordinates has it, the reconstruction would keep the two sides that are cut away.
+  void OrderMeetingCuts();
+
   //! Closes the result where the blends leave nothing of a face: every contact on it lies on
   //! others. The face is left out, and the blends are joined along the contacts they share. Returns
   //! false, the result untouched, if that makes no valid solid, or if something is left of a face

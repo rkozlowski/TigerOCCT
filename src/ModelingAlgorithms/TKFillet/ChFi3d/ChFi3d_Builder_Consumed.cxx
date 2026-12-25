@@ -43,6 +43,9 @@
 #include <TopoDS_Shell.hxx>
 #include <TopoDS_Solid.hxx>
 
+#include <algorithm>
+#include <cmath>
+
 namespace
 {
 using ShapeMap = NCollection_Map<TopoDS_Shape, TopTools_ShapeMapHasher>;
@@ -105,20 +108,22 @@ bool isDoubled(const NCollection_Sequence<TopoDS_Edge>& theEdges, const int theI
   return true;
 }
 
-//! Whether nothing is left of the edge once every contact on it has cut away its side: the length
-//! between the last point that keeps what follows it and the first that keeps what precedes it.
-bool isConsumed(const TopoDS_Edge& theEdge, const occ::handle<TopOpeBRepDS_HDataStructure>& theDS)
+//! What is left of an edge once every contact on it has cut away its side: from the last point that
+//! keeps what follows it to the first that keeps what precedes it.
+struct Remainder
 {
-  const TopOpeBRepDS_DataStructure& aDStr = theDS->DS();
-  if (!aDStr.HasShape(theEdge))
-  {
-    return false;
-  }
-  double aFirst = 0., aLast = 0.;
-  BRep_Tool::Range(theEdge, aFirst, aLast);
-  bool isCut = false;
+  double First      = 0.;
+  double Last       = 0.;
+  bool   IsFirstCut = false;
+  bool   IsLastCut  = false;
+};
+
+Remainder remainderOf(const TopoDS_Edge& theEdge, const TopOpeBRepDS_DataStructure& theDStr)
+{
+  Remainder aLeft;
+  BRep_Tool::Range(theEdge, aLeft.First, aLeft.Last);
   for (NCollection_List<occ::handle<TopOpeBRepDS_Interference>>::Iterator anIt(
-         aDStr.ShapeInterferences(theEdge));
+         theDStr.ShapeInterferences(theEdge));
        anIt.More();
        anIt.Next())
   {
@@ -128,29 +133,41 @@ bool isConsumed(const TopoDS_Edge& theEdge, const occ::handle<TopOpeBRepDS_HData
     {
       continue;
     }
-    isCut                              = true;
     const TopAbs_Orientation aKeepSide = aCPI->Transition().Orientation(TopAbs_IN);
     if (aKeepSide == TopAbs_FORWARD)
     {
-      aFirst = std::max(aFirst, aCPI->Parameter());
+      aLeft.IsFirstCut = true;
+      aLeft.First      = std::max(aLeft.First, aCPI->Parameter());
     }
     else if (aKeepSide == TopAbs_REVERSED)
     {
-      aLast = std::min(aLast, aCPI->Parameter());
+      aLeft.IsLastCut = true;
+      aLeft.Last      = std::min(aLeft.Last, aCPI->Parameter());
     }
   }
-  if (!isCut)
+  return aLeft;
+}
+
+//! Whether the remainder is no longer than the edge's tolerance, whichever of its ends comes first.
+bool isNothing(const TopoDS_Edge& theEdge, const Remainder& theLeft)
+{
+  const BRepAdaptor_Curve aCurve(theEdge);
+  const double            aTol = BRep_Tool::Tolerance(theEdge) + Precision::Confusion();
+  return theLeft.Last <= theLeft.First
+           ? aCurve.Value(theLeft.First).Distance(aCurve.Value(theLeft.Last)) <= aTol
+           : GCPnts_AbscissaPoint::Length(aCurve, theLeft.First, theLeft.Last) <= aTol;
+}
+
+//! Whether the contacts leave nothing of the edge.
+bool isConsumed(const TopoDS_Edge& theEdge, const occ::handle<TopOpeBRepDS_HDataStructure>& theDS)
+{
+  const TopOpeBRepDS_DataStructure& aDStr = theDS->DS();
+  if (!aDStr.HasShape(theEdge))
   {
     return false;
   }
-  if (aLast <= aFirst)
-  {
-    const BRepAdaptor_Curve aCurve(theEdge);
-    return aCurve.Value(aFirst).Distance(aCurve.Value(aLast))
-           <= BRep_Tool::Tolerance(theEdge) + Precision::Confusion();
-  }
-  return GCPnts_AbscissaPoint::Length(BRepAdaptor_Curve(theEdge), aFirst, aLast)
-         <= BRep_Tool::Tolerance(theEdge) + Precision::Confusion();
+  const Remainder aLeft = remainderOf(theEdge, aDStr);
+  return (aLeft.IsFirstCut || aLeft.IsLastCut) && isNothing(theEdge, aLeft);
 }
 
 //! Whether a face has no width: twice its area over its perimeter within the tolerance of its
@@ -173,6 +190,52 @@ bool hasNoWidth(const TopoDS_Face& theFace)
   return 2. * std::abs(aProps.Mass()) / aPerimeter <= 2. * aTol;
 }
 } // namespace
+
+//=================================================================================================
+
+void ChFi3d_Builder::OrderMeetingCuts()
+{
+  TopOpeBRepDS_DataStructure& aDStr = myDS->ChangeDS();
+  for (int aShapeIndex = 1; aShapeIndex <= aDStr.NbShapes(); ++aShapeIndex)
+  {
+    const TopoDS_Shape aShape = aDStr.Shape(aShapeIndex);
+    if (aShape.IsNull() || aShape.ShapeType() != TopAbs_EDGE
+        || BRep_Tool::Degenerated(TopoDS::Edge(aShape)))
+    {
+      continue;
+    }
+    const TopoDS_Edge& anEdge = TopoDS::Edge(aShape);
+    const Remainder    aLeft  = remainderOf(anEdge, aDStr);
+    if (!aLeft.IsFirstCut || !aLeft.IsLastCut || aLeft.First < aLeft.Last
+        || !isNothing(anEdge, aLeft))
+    {
+      continue;
+    }
+    const double aFirst = aLeft.Last;
+    const double aLast  = std::max(aLeft.First, std::nextafter(aFirst, RealLast()));
+    for (NCollection_List<occ::handle<TopOpeBRepDS_Interference>>::Iterator anIt(
+           aDStr.ChangeShapeInterferences(anEdge));
+         anIt.More();
+         anIt.Next())
+    {
+      const occ::handle<TopOpeBRepDS_CurvePointInterference> aCPI =
+        occ::down_cast<TopOpeBRepDS_CurvePointInterference>(anIt.Value());
+      if (aCPI.IsNull())
+      {
+        continue;
+      }
+      const TopAbs_Orientation aKeepSide = aCPI->Transition().Orientation(TopAbs_IN);
+      if (aKeepSide == TopAbs_FORWARD && aCPI->Parameter() == aLeft.First)
+      {
+        aCPI->Parameter(aFirst);
+      }
+      else if (aKeepSide == TopAbs_REVERSED && aCPI->Parameter() == aLeft.Last)
+      {
+        aCPI->Parameter(aLast);
+      }
+    }
+  }
+}
 
 //=================================================================================================
 

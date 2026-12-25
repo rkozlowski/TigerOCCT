@@ -334,6 +334,42 @@ TEST(BRepFilletAPI_ConsumedFacesTest, BoxBeyondHalfItsHeight_NamesContoursThatEx
   }
 }
 
+TEST(BRepFilletAPI_ConsumedFacesTest, PegSidesAndTop_AtHalfTheWidth)
+{
+  // The sides' fillets end on the bottom side by side: their arcs on it meet end to end.
+  for (const gp_Pnt& aCorner :
+       {gp_Pnt(0., 0., 0.), gp_Pnt(100., -5., 11.1), gp_Pnt(-240.7, 33.3, 0.)})
+  {
+    for (const double aLength : {10., 20.})
+    {
+      for (const double aHeight : {8., 30.})
+      {
+        for (const double aRadius : {5., 5.001})
+        {
+          SCOPED_TRACE(testing::Message() << aLength << " x 10 x " << aHeight << " at "
+                                          << aCorner.X() << ", radius " << aRadius);
+          const TopoDS_Shape aPeg = BRepPrimAPI_MakeBox(aCorner, aLength, 10., aHeight).Shape();
+          BRepFilletAPI_MakeFillet aFillet(aPeg);
+          addEdges(aFillet, aPeg, aRadius, [&](const gp_Pnt& theMiddle) {
+            return theMiddle.Z() > aCorner.Z() + Precision::Confusion();
+          });
+          aFillet.Build();
+          ASSERT_EQ(aRadius == 5., aFillet.IsDone());
+          if (aFillet.IsDone())
+          {
+            // An oblong of the straight sides' height under half a capsule.
+            const double aStraight = aLength - 10.;
+            expectSolid(aFillet.Shape(),
+                        (aStraight * 10. + M_PI * 25.) * (aHeight - 5.)
+                          + M_PI * 25. / 2. * aStraight + 2. / 3. * M_PI * 125.,
+                        aStraight > 0. ? 13 : 9);
+          }
+        }
+      }
+    }
+  }
+}
+
 TEST(BRepFilletAPI_ConsumedFacesTest, RingTopMeetsWhereverItsRimsStart)
 {
   for (const double aTurn : {0., 1., M_PI / 2.})

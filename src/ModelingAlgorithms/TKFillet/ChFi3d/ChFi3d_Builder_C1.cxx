@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: PerformOneCorner lets two fillets end on one face side by
+// side, their curves on it meeting end to end.
+
 //  Modified by skv - Mon Jun  7 18:38:57 2004 OCC5898
 //  Modified by skv - Thu Aug 21 11:55:58 2008 OCC20222
 
@@ -608,6 +611,41 @@ bool ChFi3d_SelectStripe(NCollection_List<occ::handle<ChFiDS_Stripe>>::Iterator&
 //           (eap, Arp 9 2002, occ266)
 //=======================================================================
 
+// Whether two curves have no more in common than points that end both: two fillets as wide as
+// the face between them end there so, one beside the other. Tangent there, they are one within the
+// tolerance for as long as the tolerance, and no further.
+static bool meetEndToEnd(const Geom2dInt_GInter&    theIntersector,
+                         const Geom2dAdaptor_Curve& theCurve1,
+                         const Geom2dAdaptor_Curve& theCurve2,
+                         const double               theTolerance)
+{
+  const auto isEnd = [theTolerance](const Geom2dAdaptor_Curve& theCurve, const gp_Pnt2d& thePoint) {
+    return theCurve.Value(theCurve.FirstParameter()).Distance(thePoint) <= theTolerance
+           || theCurve.Value(theCurve.LastParameter()).Distance(thePoint) <= theTolerance;
+  };
+  const auto isCommonEnd = [&](const IntRes2d_IntersectionPoint& thePoint) {
+    return isEnd(theCurve1, thePoint.Value()) && isEnd(theCurve2, thePoint.Value());
+  };
+  for (int i = 1; i <= theIntersector.NbPoints(); ++i)
+  {
+    if (!isCommonEnd(theIntersector.Point(i)))
+    {
+      return false;
+    }
+  }
+  for (int i = 1; i <= theIntersector.NbSegments(); ++i)
+  {
+    const IntRes2d_IntersectionSegment& aSegment = theIntersector.Segment(i);
+    if (!aSegment.HasFirstPoint() || !aSegment.HasLastPoint() || !isCommonEnd(aSegment.FirstPoint())
+        || !isCommonEnd(aSegment.LastPoint())
+        || aSegment.FirstPoint().Value().Distance(aSegment.LastPoint().Value()) > theTolerance)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 void ChFi3d_Builder::PerformOneCorner(const int Index, const bool thePrepareOnSame)
 {
   TopOpeBRepDS_DataStructure& DStr = myDS->ChangeDS();
@@ -1196,7 +1234,7 @@ void ChFi3d_Builder::PerformOneCorner(const int Index, const bool thePrepareOnSa
                                         anOtherCur->FirstParameter(),
                                         anOtherCur->LastParameter());
       anIntersector.Perform(aCorkPCurve, anOtherPCurve, tol2d, Precision::PConfusion());
-      if (anIntersector.NbSegments() > 0 || anIntersector.NbPoints() > 0)
+      if (!meetEndToEnd(anIntersector, aCorkPCurve, anOtherPCurve, tol2d))
       {
         throw StdFail_NotDone("OneCorner : fillets have too big radiuses");
       }

@@ -503,6 +503,7 @@ void ChFi3d_Builder::Compute()
       try
       {
         OCC_CATCH_SIGNALS
+        OrderMeetingCuts();
         myCoup->Perform(myDS);
         for (; It.More(); It.Next())
         {
