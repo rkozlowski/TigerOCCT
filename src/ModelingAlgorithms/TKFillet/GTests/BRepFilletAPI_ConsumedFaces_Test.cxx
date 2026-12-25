@@ -35,6 +35,7 @@
 #include <TopoDS_Compound.hxx>
 #include <gp_Trsf.hxx>
 
+#include <gp_Pln.hxx>
 #include <gtest/gtest.h>
 
 #include <functional>
@@ -252,6 +253,26 @@ TEST(BRepFilletAPI_ConsumedFacesTest, ContactOfTwoCurves_RidgeOfUnequalRadii)
   GProp_GProps aProps;
   BRepGProp::VolumeProperties(aFillet.Shape(), aProps, 1.e-9);
   EXPECT_NEAR(aProps.Mass(), 1400. + 125. * M_PI + 1000. / 3., 1.e-4);
+}
+
+TEST(BRepFilletAPI_ConsumedFacesTest, BoxTopAboutTheOrigin_RidgeEndsInOneVertex)
+{
+  // The ridge along the origin of the face's plane: the contacts lie 1e-15 to either side of it,
+  // and the vertices joined at its ends are as far apart as their tolerances allow.
+  BRepBuilderAPI_MakePolygon aPolygon;
+  for (const gp_Pnt& aP :
+       {gp_Pnt(-10., -5., 0.), gp_Pnt(10., -5., 0.), gp_Pnt(10., 5., 0.), gp_Pnt(-10., 5., 0.)})
+  {
+    aPolygon.Add(aP);
+  }
+  aPolygon.Close();
+  const BRepBuilderAPI_MakeFace aFace(gp_Pln(gp::Origin(), gp::DZ()), aPolygon.Wire());
+  const TopoDS_Shape       aBox = BRepPrimAPI_MakePrism(aFace.Face(), gp_Vec(0., 0., 12.)).Shape();
+  BRepFilletAPI_MakeFillet aFillet(aBox);
+  addEdges(aFillet, aBox, 5., atHeight(12.));
+  aFillet.Build();
+  ASSERT_TRUE(aFillet.IsDone());
+  expectSolid(aFillet.Shape(), 1400. + 125. * M_PI + 1000. / 3., 9);
 }
 
 TEST(BRepFilletAPI_ConsumedFacesTest, RingTopMeetsWhereverItsRimsStart)

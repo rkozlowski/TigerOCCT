@@ -419,9 +419,33 @@ bool ChFi3d_Builder::CloseConsumedFaces(const NCollection_Map<int>& theTouched)
       }
     }
   }
+  // The vertices that become one are a new one whose tolerance reaches all of them: an edge that
+  // ended in any of them ends in it.
+  NCollection_IndexedDataMap<TopoDS_Shape, double, TopTools_ShapeMapHasher> aReaches;
   for (int i = 1; i <= anInto.Extent(); ++i)
   {
-    aReShape->Replace(anInto.FindKey(i), aVertexOf(anInto(i)));
+    const TopoDS_Vertex& aLeft       = TopoDS::Vertex(anInto.FindKey(i));
+    const TopoDS_Vertex  aKeptVertex = TopoDS::Vertex(aVertexOf(aLeft));
+    double&              aReach =
+      aReaches.ChangeFromIndex(aReaches.Add(aKeptVertex, BRep_Tool::Tolerance(aKeptVertex)));
+    aReach = std::max(aReach,
+                      BRep_Tool::Pnt(aLeft).Distance(BRep_Tool::Pnt(aKeptVertex))
+                        + BRep_Tool::Tolerance(aLeft));
+  }
+  for (int i = 1; i <= aReaches.Extent(); ++i)
+  {
+    TopoDS_Vertex aNew;
+    BRep_Builder().MakeVertex(aNew,
+                              BRep_Tool::Pnt(TopoDS::Vertex(aReaches.FindKey(i))),
+                              aReaches(i));
+    aReShape->Replace(aReaches.FindKey(i), aNew);
+    for (int j = 1; j <= anInto.Extent(); ++j)
+    {
+      if (aVertexOf(anInto.FindKey(j)).IsSame(aReaches.FindKey(i)))
+      {
+        aReShape->Replace(anInto.FindKey(j), aNew);
+      }
+    }
   }
   if (aKept.IsEmpty())
   {

@@ -270,7 +270,8 @@ refused as before. (2) `ChFi3d_Builder::CloseConsumedFaces`
 consumed when every edge of it is blended or cut away whole and every contact
 on it lies all along on others, or is a point. Its remains leave the result
 with the blends of no width; edges of no length the reconstruction made beside
-it go too, never an edge of the given body. The blends are joined along the
+it go too, never an edge of the given body. The vertices such an edge
+joined become one whose tolerance reaches them all. The blends are joined along the
 contacts they share, at the tolerance those open edges already have; untouched
 shells are put back, and shells are nested into solids and voids. The outcome
 replaces the reconstruction's only if nothing is open, no edge has more than
