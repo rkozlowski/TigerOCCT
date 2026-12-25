@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: the result is closed where the blends leave nothing of a
+//  face (tiger/docs/changes.md).
+
 #include <Adaptor2d_Curve2d.hxx>
 #include <Blend_FuncInv.hxx>
 #include <BRepBlend_Line.hxx>
@@ -232,6 +235,11 @@ void ChFi3d_Builder::Compute()
   TopOpeBRepDS_DataStructure& DStr = myDS->ChangeDS();
   done                             = true;
   hasresult                        = false;
+  myClosing.Clear();
+  // Stripes whose contacts meet another's along themselves, and the faces they do on: valid only
+  // where nothing of the face is left.
+  NCollection_List<occ::handle<ChFiDS_Stripe>> aTouching;
+  NCollection_Map<int>                         aTouched;
 
   // filling of myVDatatMap
   NCollection_List<occ::handle<ChFiDS_Stripe>>::Iterator itel;
@@ -372,7 +380,10 @@ void ChFi3d_Builder::Compute()
         try
         {
           OCC_CATCH_SIGNALS
-          ChFi3d_StripeEdgeInter(st, aCheckStripe, DStr, tol2d);
+          if (ChFi3d_StripeEdgeInter(st, aCheckStripe, DStr, tol2d, aTouched))
+          {
+            aTouching.Append(st);
+          }
         }
         catch (Standard_Failure const& anException)
         {
@@ -468,13 +479,36 @@ void ChFi3d_Builder::Compute()
           c.Tolerance(tolc);
         }
       }
-      myCoup->Perform(myDS);
       NCollection_Map<int>::Iterator It(MapIndSo);
-      for (; It.More(); It.Next())
+      const auto                     aRefuseTouching = [&]() {
+        for (NCollection_List<occ::handle<ChFiDS_Stripe>>::Iterator aBad(aTouching); aBad.More();
+             aBad.Next())
+        {
+          badstripes.Append(aBad.Value());
+        }
+        hasresult = false;
+        done      = false;
+      };
+      try
       {
-        int                 indsol   = It.Key();
-        const TopoDS_Shape& curshape = DStr.Shape(indsol);
-        myCoup->MergeSolid(curshape, TopAbs_IN);
+        OCC_CATCH_SIGNALS
+        myCoup->Perform(myDS);
+        for (; It.More(); It.Next())
+        {
+          int                 indsol   = It.Key();
+          const TopoDS_Shape& curshape = DStr.Shape(indsol);
+          myCoup->MergeSolid(curshape, TopAbs_IN);
+        }
+      }
+      catch (Standard_Failure const&)
+      {
+        if (aTouching.IsEmpty())
+        {
+          throw;
+        }
+        // Contacts that are one curve are more than the reconstruction could tell apart.
+        aRefuseTouching();
+        return;
       }
 
       int i = 1, n = DStr.NbShapes();
@@ -540,6 +574,21 @@ void ChFi3d_Builder::Compute()
               }
             }
           }
+        }
+        bool isClosed = false;
+        try
+        {
+          OCC_CATCH_SIGNALS
+          isClosed = CloseConsumedFaces(aTouched);
+        }
+        catch (Standard_Failure const&)
+        {
+          isClosed = false;
+        }
+        if (!isClosed && !aTouching.IsEmpty())
+        {
+          aRefuseTouching();
+          return;
         }
       }
       else
@@ -973,5 +1022,6 @@ const NCollection_List<TopoDS_Shape>& ChFi3d_Builder::Generated(const TopoDS_Sha
       }
     }
   }
+  Closing(myGenerated);
   return myGenerated;
 }

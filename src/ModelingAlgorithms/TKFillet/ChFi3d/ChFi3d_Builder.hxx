@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: the result is closed where the blends leave nothing of a
+//  face (tiger/docs/changes.md).
+
 #ifndef _ChFi3d_Builder_HeaderFile
 #define _ChFi3d_Builder_HeaderFile
 
@@ -24,6 +27,7 @@
 #include <ChFiDS_Map.hxx>
 #include <ChFiDS_Regul.hxx>
 #include <NCollection_List.hxx>
+#include <NCollection_Map.hxx>
 #include <ChFiDS_SurfData.hxx>
 #include <NCollection_Sequence.hxx>
 #include <ChFiDS_StripeMap.hxx>
@@ -139,6 +143,14 @@ public:
 
   //! Advanced function for the history
   Standard_EXPORT const NCollection_List<TopoDS_Shape>& Generated(const TopoDS_Shape& EouV);
+
+  //! Whether closing the result where the blends leave nothing of a face removed or replaced the
+  //! shape, one the reconstruction (Builder()) made or kept.
+  Standard_EXPORT bool IsClosing(const TopoDS_Shape& theShape) const;
+
+  //! Replaces shapes of the reconstruction by what closing the result made of them, those it
+  //! removed left out.
+  Standard_EXPORT void Closing(NCollection_List<TopoDS_Shape>& theShapes) const;
 
   //! Returns the number of contours on which the calculation
   //! has failed.
@@ -775,6 +787,12 @@ private:
 
   Standard_EXPORT void PerformFilletOnVertex(const int Index);
 
+  //! Closes the result where the blends leave nothing of a face: every contact on it lies on
+  //! others. The face is left out, and the blends are joined along the contacts they share. Returns
+  //! false, the result untouched, if that makes no valid solid, or if something is left of a face
+  //! of theTouched - the faces (indices in the DS) on which contacts of two stripes meet.
+  bool CloseConsumedFaces(const NCollection_Map<int>& theTouched);
+
   Standard_EXPORT void PerformSingularCorner(const int Index);
 
   Standard_EXPORT void PerformOneCorner(const int Index, const bool PrepareOnSame = false);
@@ -843,6 +861,7 @@ private:
   NCollection_List<TopoDS_Shape> myGenerated;
   TopoDS_Shape                   myShapeResult;
   TopoDS_Shape                   badShape;
+  NCollection_DataMap<TopoDS_Shape, TopoDS_Shape, TopTools_ShapeMapHasher> myClosing;
 };
 
 #endif // _ChFi3d_Builder_HeaderFile

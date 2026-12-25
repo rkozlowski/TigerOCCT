@@ -14,6 +14,9 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: the history follows the closing of faces the blends leave
+//  nothing of (tiger/docs/changes.md).
+
 #include <BRepFilletAPI_MakeChamfer.hxx>
 #include <ChFiDS_Spine.hxx>
 #include <TopExp_Explorer.hxx>
@@ -335,6 +338,11 @@ const NCollection_List<TopoDS_Shape>& BRepFilletAPI_MakeChamfer::Modified(const 
       myGenerated.Append(It.Value());
     }
   }
+  if (myGenerated.IsEmpty() && myBuilder.IsClosing(F))
+  {
+    myGenerated.Append(F);
+  }
+  myBuilder.Closing(myGenerated);
   return myGenerated;
 }
 
@@ -342,6 +350,10 @@ const NCollection_List<TopoDS_Shape>& BRepFilletAPI_MakeChamfer::Modified(const 
 
 bool BRepFilletAPI_MakeChamfer::IsDeleted(const TopoDS_Shape& F)
 {
+  if (myBuilder.IsClosing(F))
+  {
+    return Modified(F).IsEmpty();
+  }
   return !(myMap.Contains(F) || myBuilder.Builder()->IsSplit(F, TopAbs_OUT)
            || myBuilder.Builder()->IsSplit(F, TopAbs_IN)
            || myBuilder.Builder()->IsSplit(F, TopAbs_ON));

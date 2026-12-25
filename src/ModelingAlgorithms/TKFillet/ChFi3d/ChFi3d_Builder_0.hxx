@@ -14,9 +14,13 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: StripeEdgeInter reports contacts that are one curve
+//  (tiger/docs/changes.md).
+
 #ifndef ChFi3d_Builder_0_HeaderFile
 #define ChFi3d_Builder_0_HeaderFile
 
+#include <NCollection_Map.hxx>
 #include <TopOpeBRepDS_SurfaceCurveInterference.hxx>
 #include <TopOpeBRepDS_CurvePointInterference.hxx>
 #include <TopOpeBRepDS_DataStructure.hxx>
@@ -378,10 +382,11 @@ void ChFi3d_FilDS(const int                         SolidIndex,
                   const double                      tol3d,
                   const double                      tol2d);
 
-void ChFi3d_StripeEdgeInter(const occ::handle<ChFiDS_Stripe>& theStripe1,
+bool ChFi3d_StripeEdgeInter(const occ::handle<ChFiDS_Stripe>& theStripe1,
                             const occ::handle<ChFiDS_Stripe>& theStripe2,
                             TopOpeBRepDS_DataStructure&       DStr,
-                            const double                      tol2d);
+                            const double                      tol2d,
+                            NCollection_Map<int>&             theTouched);
 
 int ChFi3d_IndexOfSurfData(const TopoDS_Vertex&              V1,
                            const occ::handle<ChFiDS_Stripe>& CD,

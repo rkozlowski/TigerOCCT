@@ -129,7 +129,7 @@ without it on the fillet corrections, total CPU time is 161.7 s against
 
 ## Fillets
 
-Four corrections in TKFillet. Together, with the rest of the library as 8.0.2
+Five corrections in TKFillet. The first four together, with the rest of the library as 8.0.2
 builds it: `OpenCascadeGTest` passes (the three tests below added), and the
 full Draw grid has no new failure against the baseline; `chamfer
 dist_dist_complex B8` needs the prolongation correction's trial
@@ -244,3 +244,61 @@ through the same path deviates as much at the same corner. A singular end at
 a convex or tangent junction, rather than at a corner, still fails (walking
 failure); and where the wall's curvature radius near the singular end is
 smaller than the fillet radius, no rolling-ball fillet exists.
+
+### Blends that leave nothing of a face make a solid
+
+**Defect.** A fillet or chamfer of the largest size a face has room for is
+refused or wrong, although the solid it bounds is an ordinary one. Both rims of
+a disc 6 mm high rounded by 3 mm, all edges of a cube rounded by half its side
+(a ball), all edges of a bar or a brick, a box's top rim at half its width:
+`StdFail_NotDone`, *fillets have too big radiuses*. The top of a square block
+chamfered to an apex: done, but two invalid solids.
+
+**Cause.** The two contacts of the blends on such a face are one curve. (1)
+`ChFi3d_StripeEdgeInter` takes curves that coincide for curves that cross. (2)
+The reconstruction (`TopOpeBRepBuild`) tells what is left of a face from the
+side of its contacts, and between two coincident contacts, or contacts that are
+points, there is no side: it keeps the consumed face whole or as pieces of no
+area, does not join the blends to each other, and classifies an untouched void
+against a shell that touches itself.
+
+**Correction.** (1) `ChFi3d_StripeEdgeInter` no longer refuses two contacts of
+which the shorter lies all along on the other, wherever either starts, or which
+only follow one another end to end; it notes the face. Contacts that cross are
+refused as before. (2) `ChFi3d_Builder::CloseConsumedFaces`
+(`ChFi3d_Builder_Consumed.cxx`) runs after the reconstruction. A face is
+consumed when every edge of it is blended or cut away whole and every contact
+on it lies all along on others, or is a point. Its remains leave the result
+with the blends of no width; edges of no length the reconstruction made beside
+it go too, never an edge of the given body. The blends are joined along the
+contacts they share, at the tolerance those open edges already have; untouched
+shells are put back, and shells are nested into solids and voids. The outcome
+replaces the reconstruction's only if nothing is open, no edge has more than
+two faces and every solid is valid; where contacts met and something of their
+face is left, or no valid solid results, the blend is refused as before. No
+radius, position or surface changes: every blend is the one the builder
+computed. (3) `Generated`, `Modified`, `IsDeleted` and `NewFaces` of
+`BRepFilletAPI_MakeFillet` and `BRepFilletAPI_MakeChamfer` follow the closing:
+a consumed face is deleted, a neighbour is modified into its joined
+counterpart, an edge generates the blend in the result.
+
+**Test.** `BRepFilletAPI_ConsumedFacesTest`: disc, cylinder to sphere, cube to
+sphere, bar to capsule, brick, box top, their chamfers to a rim, a ridge and an
+apex, a hollow drilled box, a box turned and moved, a ring whose rims start
+elsewhere, a top edge in two pieces - each one valid solid with its closed-form
+volume - the history and the tangency on a ridge, and a short edge of large
+tolerance far from the blends, which stays. Without the correction none of the
+limiting cases is built. `OpenCascadeGTest` passes, and the Draw groups of the
+`smoke` tier have no new failure against the baseline.
+
+**Limit.** A face consumed only along a part of its length - two fillets of a
+slot's floor that meet where the slot narrows - is still refused. So are
+limiting blends that end on another face instead of meeting further blends at
+their corners - only the two long top edges of a box at half its width, three
+of the four, two fillets that end in one point of a chamfer - which fail
+earlier, at the corner; contacts in pieces staggered against each other on both
+sides; a void in a solid whose wall is consumed all round; and two solids of one
+compound rounded to their limit in one operation. Beyond the limit a disc's
+rims still report done with an invalid result, as in 8.0.2: a caller checks
+the solid. A sphere made this way
+has the seams of the blends it is made of.

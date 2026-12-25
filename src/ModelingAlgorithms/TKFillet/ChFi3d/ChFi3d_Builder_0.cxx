@@ -14,6 +14,8 @@
 // Alternatively, this file may be used under the terms of Open CASCADE
 // commercial license or contractual agreement.
 
+// Modified by TigerOCCT on 2026-12-25: StripeEdgeInter tells contacts that are one curve from
+//  contacts that cross (tiger/docs/changes.md).
 // Modified by TigerOCCT on 2026-12-03: a guideline whose first derivative vanishes at an end is
 //  re-approximated (tiger/docs/changes.md).
 
@@ -36,6 +38,7 @@
 #include <ElSLib.hxx>
 #include <Extrema_LocateExtCC.hxx>
 #include <GCPnts_AbscissaPoint.hxx>
+#include <Geom2dAPI_ProjectPointOnCurve.hxx>
 #include <Geom2dInt_GInter.hxx>
 #include <Geom2d_BezierCurve.hxx>
 #include <Geom2d_BSplineCurve.hxx>
@@ -3345,19 +3348,86 @@ void ChFi3d_FilDS(const int                         SolidIndex,
   }
 }
 
+namespace
+{
+//! Whether the point lies on the curve within the tolerance.
+bool isOnContact(const gp_Pnt2d& thePoint, const Geom2dAdaptor_Curve& theCurve, const double theTol)
+{
+  const double aFirst = theCurve.FirstParameter(), aLast = theCurve.LastParameter();
+  if (theCurve.Value(aFirst).Distance(thePoint) <= theTol
+      || theCurve.Value(aLast).Distance(thePoint) <= theTol)
+  {
+    return true;
+  }
+  const Geom2dAPI_ProjectPointOnCurve aProjection(thePoint, theCurve.Curve(), aFirst, aLast);
+  return aProjection.NbPoints() > 0 && aProjection.LowerDistance() <= theTol;
+}
+
+//! Whether two contacts on a face that meet do not cross: the shorter lies all along on the other,
+//! wherever either starts, or they only follow one another, end to end.
+bool areAlongside(const Geom2dAdaptor_Curve& theCurve1,
+                  const Geom2dAdaptor_Curve& theCurve2,
+                  const Geom2dInt_GInter&    theIntersection,
+                  const double               theTol)
+{
+  const double               aLen1      = GCPnts_AbscissaPoint::Length(theCurve1),
+                             aLen2      = GCPnts_AbscissaPoint::Length(theCurve2);
+  const Geom2dAdaptor_Curve& aShort     = aLen1 <= aLen2 ? theCurve1 : theCurve2;
+  const Geom2dAdaptor_Curve& aLong      = aLen1 <= aLen2 ? theCurve2 : theCurve1;
+  const double               aLength    = std::min(aLen1, aLen2);
+  constexpr int              aNbSamples = 16;
+  bool                       isAlong    = true;
+  for (int i = 0; i <= aNbSamples && isAlong; ++i)
+  {
+    const double aParameter =
+      aLength <= theTol ? aShort.FirstParameter()
+      : i == aNbSamples
+        ? aShort.LastParameter()
+        : GCPnts_AbscissaPoint(aShort, double(i) / aNbSamples * aLength, aShort.FirstParameter())
+            .Parameter();
+    isAlong = isOnContact(aShort.Value(aParameter), aLong, theTol);
+  }
+  if (isAlong)
+  {
+    return true;
+  }
+  if (theIntersection.NbSegments() > 0)
+  {
+    return false;
+  }
+  const auto isEnd = [theTol](const gp_Pnt2d& thePoint, const Geom2dAdaptor_Curve& theCurve) {
+    return theCurve.Value(theCurve.FirstParameter()).Distance(thePoint) <= 2. * theTol
+           || theCurve.Value(theCurve.LastParameter()).Distance(thePoint) <= 2. * theTol;
+  };
+  for (int i = 1; i <= theIntersection.NbPoints(); ++i)
+  {
+    const gp_Pnt2d aPoint = theIntersection.Point(i).Value();
+    if (!isEnd(aPoint, theCurve1) || !isEnd(aPoint, theCurve2))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+} // namespace
+
 //=======================================================================
 // function : StripeEdgeInter
 // purpose  : This function examines two stripes for an intersection
 //           between curves of interference with faces. If the intersection
 //           exists, it will cause bad result, so it's better to quit.
+//           Contacts that lie on one another, or follow one another end
+//           to end, do not cross: the face goes into theTouched, true is
+//           returned, and it is the result that decides.
 // remark   : If someone somewhen computes the interference between stripes,
 //           this function will become useless.
 // author   : akm, 06/02/02. Against bug OCC119.
 //=======================================================================
-void ChFi3d_StripeEdgeInter(const occ::handle<ChFiDS_Stripe>& theStripe1,
+bool ChFi3d_StripeEdgeInter(const occ::handle<ChFiDS_Stripe>& theStripe1,
                             const occ::handle<ChFiDS_Stripe>& theStripe2,
                             TopOpeBRepDS_DataStructure& /*DStr*/,
-                            const double tol2d)
+                            const double          tol2d,
+                            NCollection_Map<int>& theTouched)
 {
   // Do not check the stripeshaving common corner points
   for (int iSur1 = 1; iSur1 <= 2; iSur1++)
@@ -3369,10 +3439,12 @@ void ChFi3d_StripeEdgeInter(const occ::handle<ChFiDS_Stripe>& theStripe1,
           || theStripe1->IndexPoint(true, iSur1) == theStripe2->IndexPoint(false, iSur2)
           || theStripe1->IndexPoint(true, iSur1) == theStripe2->IndexPoint(true, iSur2))
       {
-        return;
+        return false;
       }
     }
   }
+
+  bool isTouching = false;
 
   occ::handle<NCollection_HSequence<occ::handle<ChFiDS_SurfData>>> aSurDat1 =
     theStripe1->SetOfSurfData();
@@ -3440,10 +3512,17 @@ void ChFi3d_StripeEdgeInter(const occ::handle<ChFiDS_Stripe>& theStripe1,
       anIntersector.Perform(aPCurve1, aPCurve2, tol2d, Precision::PConfusion());
       if (anIntersector.NbSegments() > 0 || anIntersector.NbPoints() > 0)
       {
+        if (areAlongside(aPCurve1, aPCurve2, anIntersector, tol2d))
+        {
+          theTouched.Add(Ishape11 == Ishape21 || Ishape11 == Ishape22 ? Ishape11 : Ishape12);
+          isTouching = true;
+          continue;
+        }
         throw StdFail_NotDone("StripeEdgeInter : fillets have too big radiuses");
       }
     }
   }
+  return isTouching;
 }
 
 //=================================================================================================

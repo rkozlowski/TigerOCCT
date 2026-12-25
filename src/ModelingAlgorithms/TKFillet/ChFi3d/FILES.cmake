@@ -14,6 +14,7 @@ set(OCCT_ChFi3d_FILES
   ChFi3d_Builder_C1.cxx
   ChFi3d_Builder_C2.cxx
   ChFi3d_Builder_CnCrn.cxx
+  ChFi3d_Builder_Consumed.cxx
   ChFi3d_Builder_NotImp.cxx
   ChFi3d_Builder_SpKP.cxx
   ChFi3d_ChBuilder.cxx
